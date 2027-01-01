@@ -3,10 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { AuthProvider } from './AuthContext.jsx'
 import App from './App.jsx'
-import { registerServiceWorker } from './pwa.js'
 import './index.css'
 
-registerServiceWorker()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { NavigationContext } from './navigation.js'
-import InstallPrompt from './components/InstallPrompt.jsx'
 import Home from './pages/Home.jsx'
 import Genres from './pages/Genres.jsx'
 import Saved from './pages/Saved.jsx'
@@ -98,7 +97,6 @@ export default function App() {
         <Route path="/subscribe" element={accountWindow(<SubscribeModal />)} />
       </Routes>
     )}
-    <InstallPrompt />
     </NavigationContext.Provider>
   )
 }

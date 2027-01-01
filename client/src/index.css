@@ -45,10 +45,6 @@
   .hero-progress { animation-name: hero-timer; transform: none; }
 }
 
-/* Install card */
-@keyframes install-rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
-.install-card { animation: install-rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-@media (prefers-reduced-motion: reduce) { .install-card { animation: none; } }
 
 /* Translator voice wave */
 .vj-wave span { width: 3px; border-radius: 2px; background: #8fbcec; animation: vj-wave 1.1s ease-in-out infinite; }
