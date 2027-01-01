@@ -127,6 +127,15 @@ async function storeUpload(file) {
   return name;
 }
 
+// Without a database nothing can be saved: an account or a payment would be lost at the next restart.
+if (config.staticMode) {
+  app.use('/api', (req, res, next) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !req.path.startsWith('/auth/')) return next();
+    const message = 'Accounts, VIP and comments are not open yet. You can watch every movie for free.';
+    res.status(503).json({ success: false, message, errors: [message] });
+  });
+}
+
 async function requireUser(req, res, next) {
   const user = await currentUser(req);
   if (!user) return res.status(401).json({ success: false, message: 'Login required' });
@@ -199,6 +208,7 @@ function siteUrl(req) {
 app.get('/api/config', async (_req, res) => {
   res.json({
     appName: config.appName,
+    staticMode: config.staticMode,
     subscriptionPriceMonthly: config.subscriptionPriceMonthly,
     subscriptionPriceWeekly: config.subscriptionPriceWeekly,
     whatsappNumber: config.whatsappNumber,
@@ -1039,7 +1049,7 @@ app.use((err, req, res, next) => {
 });
 
 async function boot() {
-  if (config.production) {
+  if (config.production && !config.staticMode) {
     for (const name of ['SESSION_SECRET', 'RESEND_API_KEY', 'APP_URL']) {
       if (!process.env[name]) console.warn(`${name} is not set. Add it to the hosting variables.`);
     }

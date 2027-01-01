@@ -333,6 +333,7 @@ function Stage({ movie, parts, qualities, subscribed, onBack }) {
 }
 
 export default function Movie() {
+  const { config } = useAuth();
   const { id } = useParams();
   const navigate = useNavigate();
   const navigationType = usePageNavigationType();
@@ -386,7 +387,7 @@ export default function Movie() {
       <Stage key={movie.id} movie={movie} parts={parts} qualities={qualities} subscribed={subscribed} onBack={goBack} />
 
       <div className="max-w-[1520px] mx-auto px-5 sm:px-6 lg:px-14 pb-12">
-        <div className="max-w-[1000px]"><Comments movieId={movie.id} /></div>
+        {!config.staticMode && <div className="max-w-[1000px]"><Comments movieId={movie.id} /></div>}
       </div>
     </SiteLayout>
   );

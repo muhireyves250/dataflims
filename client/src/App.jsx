@@ -13,6 +13,8 @@ import ResetPassword from './pages/ResetPassword.jsx'
 import Movie from './pages/Movie.jsx'
 import Play from './pages/Play.jsx'
 import Subscribe, { SubscribeModal } from './pages/Subscribe.jsx'
+import NotOpenYet, { NotOpenYetModal } from './pages/NotOpenYet.jsx'
+import { useAuth } from './AuthContext.jsx'
 import AdminLogin from './pages/admin/AdminLogin.jsx'
 import AdminDashboard from './pages/admin/AdminDashboard.jsx'
 import AdminMovies from './pages/admin/AdminMovies.jsx'
@@ -49,6 +51,10 @@ export default function App() {
   const navigationType = useNavigationType()
   const background = location.state?.background
   useScrollMemory(location)
+  // Without a database there are no accounts, so those pages say so instead of showing a form.
+  const { staticMode } = useAuth().config
+  const account = (page) => (staticMode ? <NotOpenYet /> : page)
+  const accountWindow = (page) => (staticMode ? <NotOpenYetModal /> : page)
 
   // Google sign-in failed and sent the visitor back with ?auth_error=…: reopen the sign-in window over that page.
   useEffect(() => {
@@ -67,14 +73,14 @@ export default function App() {
       <Route path="/genres" element={<Genres />} />
       <Route path="/saved" element={<Saved />} />
       <Route path="/about" element={<About />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
-      <Route path="/forgot-password" element={<ForgotPassword />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="/subscribe" element={<Subscribe />} />
+      <Route path="/login" element={account(<Login />)} />
+      <Route path="/register" element={account(<Register />)} />
+      <Route path="/forgot-password" element={account(<ForgotPassword />)} />
+      <Route path="/reset-password" element={account(<ResetPassword />)} />
+      <Route path="/subscribe" element={account(<Subscribe />)} />
       <Route path="/movies/:id" element={<Movie />} />
       <Route path="/movies/:id/play" element={<Play />} />
-      <Route path="/admin/login" element={<AdminLogin />} />
+      <Route path="/admin/login" element={account(<AdminLogin />)} />
       <Route path="/admin" element={<AdminDashboard />} />
       <Route path="/admin/movies" element={<AdminMovies />} />
       <Route path="/admin/parts/:movieId" element={<AdminParts />} />
@@ -86,10 +92,10 @@ export default function App() {
     </Routes>
     {background && (
       <Routes>
-        <Route path="/login" element={<LoginModal />} />
-        <Route path="/register" element={<RegisterModal />} />
-        <Route path="/forgot-password" element={<ForgotModal />} />
-        <Route path="/subscribe" element={<SubscribeModal />} />
+        <Route path="/login" element={accountWindow(<LoginModal />)} />
+        <Route path="/register" element={accountWindow(<RegisterModal />)} />
+        <Route path="/forgot-password" element={accountWindow(<ForgotModal />)} />
+        <Route path="/subscribe" element={accountWindow(<SubscribeModal />)} />
       </Routes>
     )}
     <InstallPrompt />

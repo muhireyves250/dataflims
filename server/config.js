@@ -40,6 +40,9 @@ export const config = {
   bundledUploads: path.join(rootDir, 'uploads'),
   // Neon Postgres connection string.
   databaseUrl: process.env.DATABASE_URL || '',
+  // Without a database the site only shows the movies saved in this file (written by `npm run export:movies`).
+  staticMode: !process.env.DATABASE_URL,
+  staticMovies: path.join(__dirname, 'movies.json'),
   // The old SQLite file, only read by `npm run migrate:neon`.
   dbPath: path.join(rootDir, 'data', 'timebox.sqlite'),
   clientDist: path.join(rootDir, 'client', 'dist'),

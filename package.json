@@ -10,6 +10,7 @@
     "install:all": "npm install && npm --prefix client install",
     "build": "npm --prefix client run build",
     "start": "node server/index.js",
+    "export:movies": "node server/export-movies.js",
     "import:mysql": "node server/import-mysql.js",
     "import:json": "node server/import-json.js",
     "migrate:live": "node server/migrate-live.js",
@@ -17,6 +18,7 @@
     "admin:password": "node server/set-admin-password.js"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "bcryptjs": "^3.0.2",
     "cookie-session": "^2.1.1",
     "cors": "^2.8.5",

@@ -1,27 +1,16 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import pg from 'pg';
 import { config } from './config.js';
 import { hashPassword } from './helpers.js';
 
-if (!config.databaseUrl) {
+// Only the site itself may run without a database; an import or a password change would be lost.
+if (config.staticMode && path.basename(process.argv[1] || '') !== 'index.js') {
   console.error('DATABASE_URL is not set. Add your Neon connection string to .env (see .env.example).');
   process.exit(1);
 }
 
 fs.mkdirSync(config.uploadDir, { recursive: true });
-
-// COUNT(*) comes back as a string by default; the app expects numbers.
-pg.types.setTypeParser(pg.types.builtins.INT8, Number);
-
-const pool = new pg.Pool({
-  // pg treats sslmode=require as verify-full and warns about it; ask for that directly.
-  connectionString: config.databaseUrl.replace('sslmode=require', 'sslmode=verify-full'),
-  max: 10,
-  idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 15_000,
-});
-// Neon closes idle connections when a database sleeps. Without this listener that would crash the server.
-pool.on('error', (err) => console.warn('Database connection closed:', err.message));
 
 // Queries use ? placeholders; Postgres wants $1, $2…
 function numbered(sql) {
@@ -31,32 +20,65 @@ function numbered(sql) {
 
 function queries(target) {
   return {
-    exec: (sql) => target.query(sql),
+    exec: (sql) => target.exec(sql),
     all: async (sql, ...params) => (await target.query(numbered(sql), params)).rows,
     get: async (sql, ...params) => (await target.query(numbered(sql), params)).rows[0],
-    run: async (sql, ...params) => ({ changes: (await target.query(numbered(sql), params)).rowCount }),
+    run: async (sql, ...params) => {
+      const result = await target.query(numbered(sql), params);
+      return { changes: result.rowCount ?? result.affectedRows };
+    },
   };
 }
 
-export const db = {
-  ...queries(pool),
-  // Runs fn inside BEGIN/COMMIT, rolling back if it throws. fn gets its own get/all/run for the transaction.
-  async transaction(fn) {
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      const result = await fn(queries(client));
-      await client.query('COMMIT');
-      return result;
-    } catch (err) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw err;
-    } finally {
-      client.release();
-    }
-  },
-  close: () => pool.end(),
-};
+// The real database, used whenever DATABASE_URL is set.
+function connect() {
+  // COUNT(*) comes back as a string by default; the app expects numbers.
+  pg.types.setTypeParser(pg.types.builtins.INT8, Number);
+  const pool = new pg.Pool({
+    // pg treats sslmode=require as verify-full and warns about it; ask for that directly.
+    connectionString: config.databaseUrl.replace('sslmode=require', 'sslmode=verify-full'),
+    max: 10,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 15_000,
+  });
+  // Neon closes idle connections when a database sleeps. Without this listener that would crash the server.
+  pool.on('error', (err) => console.warn('Database connection closed:', err.message));
+  const plain = (target) => queries({ exec: (sql) => target.query(sql), query: (sql, params) => target.query(sql, params) });
+
+  return {
+    ...plain(pool),
+    // Runs fn inside BEGIN/COMMIT, rolling back if it throws. fn gets its own get/all/run for the transaction.
+    async transaction(fn) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const result = await fn(plain(client));
+        await client.query('COMMIT');
+        return result;
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+    close: () => pool.end(),
+  };
+}
+
+// Without DATABASE_URL: a small Postgres inside this process, filled from server/movies.json at every start.
+// Nothing written to it is kept, so index.js turns off everything that saves (see config.staticMode).
+async function openInMemory() {
+  const { PGlite } = await import('@electric-sql/pglite');
+  const lite = await PGlite.create();
+  return {
+    ...queries(lite),
+    transaction: (fn) => lite.transaction((tx) => fn(queries(tx))),
+    close: () => lite.close(),
+  };
+}
+
+export const db = config.staticMode ? await openInMemory() : connect();
 
 // Dates stay as 'YYYY-MM-DD HH:MM:SS' UTC text, as they were in SQLite, so stored values and the API don't change.
 // utc_now(-7) is seven days ago.
@@ -344,9 +366,20 @@ export async function currentAdmin(req) {
   return admin && admin.session_version === (req.session.adminVersion ?? 0) ? admin : null;
 }
 
+// The tables kept in server/movies.json. Never add one that holds customer data: the file is public.
+export const STATIC_TABLES = ['translators', 'movies', 'movie_parts'];
+
+async function loadStaticMovies() {
+  const saved = JSON.parse(fs.readFileSync(config.staticMovies, 'utf8'));
+  for (const table of STATIC_TABLES) await upsertRows(table, saved[table]);
+  await syncIdCounters();
+  console.log(`No DATABASE_URL: showing the ${saved.movies.length} movies saved in server/movies.json.`);
+}
+
 // Prepare the database before the server starts taking requests.
 export async function initDb() {
   await createSchema();
+  if (config.staticMode) await loadStaticMovies();
   await linkTranslatorNames();
   await ensureDefaultAdmin();
 }
