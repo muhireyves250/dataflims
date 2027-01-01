@@ -23,3 +23,6 @@ error_log
 
 # Old copies of the design, kept on this computer only
 design-backups/
+
+# Vercel's local project link
+.vercel

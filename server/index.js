@@ -99,11 +99,12 @@ app.get('/uploads/:name', async (req, res) => {
 });
 
 const IMAGE_EXTENSIONS = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+// 4 MB: Vercel refuses requests above 4.5 MB.
 // Uploads are held in memory, checked, then saved to the database (see storeUpload). Railway's disk is wiped
 // on every deploy, and the database is shared by every copy of the site.
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: 4 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const ok = Boolean(IMAGE_EXTENSIONS[file.mimetype]);
     cb(ok ? null : new Error('Invalid thumbnail type'), ok);

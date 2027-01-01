@@ -228,8 +228,12 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 `;
 
 export async function createSchema() {
-  await db.exec(SCHEMA);
-  await db.exec(SECURITY_SCHEMA);
+  // One copy of the server at a time: hosts such as Vercel can start several together.
+  await db.transaction(async (tx) => {
+    await tx.get('SELECT pg_advisory_xact_lock(7203141)');
+    await tx.exec(SCHEMA);
+    await tx.exec(SECURITY_SCHEMA);
+  });
 }
 
 // Insert rows that already have ids (imports), replacing any row with the same id.

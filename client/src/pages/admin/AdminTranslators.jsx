@@ -204,7 +204,7 @@ export default function AdminTranslators() {
               }}
             />
           </label>
-          <p className="mt-2 text-[12px] text-zinc-500 text-center">Square jpg, png or webp, up to 5 MB.</p>
+          <p className="mt-2 text-[12px] text-zinc-500 text-center">Square jpg, png or webp, up to 4 MB.</p>
         </div>
         <div>
           <Label htmlFor="t-name">Name</Label>

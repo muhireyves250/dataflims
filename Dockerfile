@@ -1,5 +1,5 @@
-# The old PHP site is still in this repo, and its index.php makes Railway's
-# automatic builder treat the project as PHP. This file builds the Node app.
+# One image for the whole site: it builds the pages (client/) and runs the server, which also serves them.
+# Used by Vercel (see vercel.json) and Railway (see railway.json).
 FROM node:24-slim
 
 WORKDIR /app
@@ -15,4 +15,6 @@ COPY . .
 RUN npm run build && rm -rf client/node_modules
 
 ENV NODE_ENV=production
+# Vercel sends visitors to port 80. Railway sets its own PORT, which wins over this one.
+ENV PORT=80
 CMD ["node", "server/index.js"]
