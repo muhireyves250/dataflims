@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Check, ChevronLeft, Download, Lock, Play, Plus, Share2 } from 'lucide-react';
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import SiteLayout from '../layouts/SiteLayout.jsx';
 import { QUALITIES } from '../quality.js';
 import { toggleSaved, useSaved } from '../saved.js';
+import AgeGate, { isAdult } from '../components/AgeGate.jsx';
 import Blank from '../components/Blank.jsx';
 import { api, load, peek, remember } from '../api.js';
 import { useAuth } from '../AuthContext.jsx';
@@ -382,13 +383,16 @@ export default function Movie() {
   }
 
   const { movie, parts = [], qualities = [], subscribed } = data;
+  const Gate = isAdult(movie) ? AgeGate : Fragment;
   return (
     <SiteLayout>
+      <Gate>
       <Stage key={movie.id} movie={movie} parts={parts} qualities={qualities} subscribed={subscribed} onBack={goBack} />
 
       <div className="max-w-[1520px] mx-auto px-5 sm:px-6 lg:px-14 pb-12">
         {!config.staticMode && <div className="max-w-[1000px]"><Comments movieId={movie.id} /></div>}
       </div>
+      </Gate>
     </SiteLayout>
   );
 }

@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePageNavigationType } from '../navigation.js';
 import { api, load, peek, remember } from '../api.js';
 import SiteLayout from '../layouts/SiteLayout.jsx';
+import { ADULT } from '../genres.js';
+import AgeGate from '../components/AgeGate.jsx';
 import Backdrop from '../components/Backdrop.jsx';
 import Categories from '../components/Categories.jsx';
 import Hero from '../components/Hero.jsx';
@@ -73,6 +75,7 @@ export default function Home() {
   const sort = ['year', 'title'].includes(params.get('sort')) ? params.get('sort') : '';
   const filtered = Boolean(selectedGenre || searchQuery || translatorId || list);
   const browsing = !searchQuery && !translatorId;
+  const Gate = selectedGenre === ADULT ? AgeGate : Fragment;
 
   const navigationType = usePageNavigationType();
   const filterQuery = `genre=${encodeURIComponent(selectedGenre)}&q=${encodeURIComponent(searchQuery)}&translator=${translatorId || ''}&sort=${list === 'trending' ? 'trending' : sort}`;
@@ -149,6 +152,7 @@ export default function Home() {
 
       <div id="all-movies" className="max-w-[1520px] mx-auto px-5 sm:px-6 lg:px-8 py-6 md:py-10 scroll-mt-24">
         {filtered ? (
+          <Gate>
           <section>
             {!selectedGenre && <button
               type="button"
@@ -180,7 +184,7 @@ export default function Home() {
             {results.loading ? (
               <Blank />
             ) : results.movies.length === 0 ? (
-              <p className="text-zinc-400">
+              selectedGenre === ADULT && browsing ? <p className="text-zinc-400">No +18 movies yet.</p> : <p className="text-zinc-400">
                 No movies match that. Try another title or <Link to="/" className="text-white underline underline-offset-4 hover:text-white">browse everything</Link>.
               </p>
             ) : (
@@ -200,6 +204,7 @@ export default function Home() {
               </div>
             )}
           </section>
+          </Gate>
         ) : !browse ? (
           <Blank />
         ) : (

@@ -446,11 +446,16 @@ app.get('/api/movies', async (req, res) => {
   });
 });
 
+const ADULT = '+18';
+
 app.get('/api/genres', async (_req, res) => {
   const [rows, { c: total }] = await Promise.all([
     db.all('SELECT tag AS genre, COUNT(*) AS count FROM movies, unnest(genre_tags(genre)) AS tag GROUP BY tag ORDER BY tag ASC'),
     db.get('SELECT COUNT(*) AS c FROM movies'),
   ]);
+  // +18 always shows, at the end of the list, also while it has no movies.
+  const at = rows.findIndex((r) => r.genre === ADULT);
+  rows.push(at < 0 ? { genre: ADULT, count: 0 } : rows.splice(at, 1)[0]);
   const details = await Promise.all(rows.map(async (r) => {
     const posters = await db.all("SELECT thumbnail FROM movies WHERE ? = ANY(genre_tags(genre)) AND thumbnail IS NOT NULL AND thumbnail != '' ORDER BY id DESC LIMIT 3", r.genre);
     return { name: r.genre, count: r.count, posters: posters.map((p) => thumbnailUrl(p.thumbnail)) };
@@ -835,6 +840,8 @@ app.post('/api/admin/movies', requireAdmin, upload.single('thumbnail'), async (r
   let genre = sanitizeString(req.body.genre, 80);
   const customGenre = sanitizeString(req.body.custom_genre, 80);
   if (genre === 'Custom' && customGenre) genre = customGenre;
+  genre = genre.replaceAll(ADULT, '').trim();
+  if (genre && req.body.adult === 'true') genre += ` ${ADULT}`;
   const year = Number(req.body.year || 0);
   const embed_link = sanitizeString(req.body.embed_link, 1000);
   const download_link = sanitizeString(req.body.download_link, 1000);

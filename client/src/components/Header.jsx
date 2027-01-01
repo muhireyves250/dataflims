@@ -4,7 +4,7 @@ import { useAuth } from '../AuthContext.jsx';
 import { api, load, peek } from '../api.js';
 import GenreDrawer from './GenreDrawer.jsx';
 import MobileSidebar from './MobileSidebar.jsx';
-import { STANDARD_GENRES } from '../genres.js';
+import { ADULT, STANDARD_GENRES } from '../genres.js';
 import BrandLogo from './BrandLogo.jsx';
 import VipLink from './VipLink.jsx';
 
@@ -150,7 +150,7 @@ export default function Header() {
   // Only genres that have movies; the standard list shows until the real one arrives.
   const genreDetails = useMemo(() => {
     if (genreData?.details) return genreData.details;
-    return STANDARD_GENRES.map((name) => ({ name, count: null, posters: [] }));
+    return [...STANDARD_GENRES, ADULT].map((name) => ({ name, count: null, posters: [] }));
   }, [genreData]);
 
   const closeMenu = useCallback(() => setMenuOpen(false), []);

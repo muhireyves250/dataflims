@@ -89,6 +89,7 @@ $$;
 
 -- The old site stored genres as free text ("actine romance TV series"). This reads that text into
 -- clean categories without changing it, so a movie can sit under several and typos still match.
+-- '+18' is added after the movie's own genre ("Action +18"), so it is listed under both.
 CREATE OR REPLACE FUNCTION genre_tags(raw text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE
     WHEN btrim(coalesce(raw, '')) = '' THEN ARRAY[]::text[]
@@ -99,8 +100,8 @@ CREATE OR REPLACE FUNCTION genre_tags(raw text) RETURNS text[] LANGUAGE sql IMMU
         (8, 'Romance', 'romance'), (9, 'Sci-Fi', 'sci[ -]?fi'), (10, 'Thriller', 'thriller'),
         (11, 'TV Series', 'tv[ -]*series'), (12, 'Indian', 'india')
       ) AS rules(n, name, pattern) WHERE raw ~* pattern),
-      ARRAY[btrim(raw)]
-    )
+      array_remove(ARRAY[btrim(replace(raw, '+18', ''))], '')
+    ) || CASE WHEN raw LIKE '%+18%' THEN ARRAY['+18'] ELSE ARRAY[]::text[] END
   END
 $$;
 

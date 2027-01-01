@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Player from '../components/Player.jsx';
+import AgeGate, { isAdult } from '../components/AgeGate.jsx';
 import { api } from '../api.js';
 import { savedQuality, saveQuality } from '../quality.js';
 import { useAuth } from '../AuthContext.jsx';
@@ -56,6 +57,7 @@ export default function Play() {
   if (!data) return <main className="h-[100dvh] bg-black" aria-busy="true" />;
 
   const { movie, parts } = data;
+  const Gate = isAdult(movie) ? AgeGate : Fragment;
   // The part in the address is the one chosen; it shows as current straight away, before its video has arrived.
   const activePart = partId || String(data.partId);
   const index = parts.findIndex((p) => String(p.id) === activePart);
@@ -65,6 +67,7 @@ export default function Play() {
 
   return (
     <main className="h-[100dvh] bg-black font-sans">
+      <Gate>
       <Player
         title={movie.title}
         parts={parts.length > 1 ? parts.map((p, i) => ({ id: p.id, label: p.label, to: partUrl(p), on: i === index })) : []}
@@ -83,6 +86,7 @@ export default function Play() {
         onLocked={() => { wantsHd.current = true; }}
         onEnded={next ? () => navigate(partUrl(next), { replace: true }) : undefined}
       />
+      </Gate>
     </main>
   );
 }

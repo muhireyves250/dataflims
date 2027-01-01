@@ -8,6 +8,7 @@ import Select from '../../components/Select.jsx';
 import { ErrorList, Label, Modal, ModalButtons, field, useConfirm } from '../../components/AdminUI.jsx';
 import QualityFields from '../../components/QualityFields.jsx';
 import { emptyQualities, qualityFields } from '../../quality.js';
+import { ADULT } from '../../genres.js';
 import { Bone } from '../../components/Skeletons.jsx';
 
 const COMMON_GENRES = ['Action', 'Adventure', 'Animation', 'Comedy', 'Drama', 'Fantasy', 'Horror', 'Romance', 'Sci-Fi', 'Thriller'];
@@ -18,6 +19,7 @@ const emptyForm = {
   description: '',
   genre: '',
   custom_genre: '',
+  adult: false,
   year: '',
   embed_link: '',
   download_link: '',
@@ -98,6 +100,11 @@ function MovieEditor({ open, form, setForm, preview, onFile, translators, errors
               <input id="m-custom" required className={field} value={form.custom_genre} onChange={set('custom_genre')} />
             </div>
           )}
+
+          <label className="flex items-center gap-3 text-[14px] text-zinc-200 cursor-pointer">
+            <input type="checkbox" className="w-5 h-5 shrink-0 accent-[#2463bd]" checked={form.adult} onChange={(e) => setForm({ ...form, adult: e.target.checked })} />
+            <span>+18 movie <span className="text-zinc-500">(also listed under +18, and asks visitors their age)</span></span>
+          </label>
 
           <div>
             <Label htmlFor="m-translator" optional>Translator / VJ</Label>
@@ -180,13 +187,15 @@ export default function AdminMovies() {
     if (params.get('action') === 'edit' && id) {
       api(`/api/admin/movies/${id}`).then((res) => {
         const m = res.movie;
-        const custom = m.genre && !COMMON_GENRES.includes(m.genre);
+        const own = m.genre.replaceAll(ADULT, '').trim();
+        const custom = own && !COMMON_GENRES.includes(own);
         setForm({
           id: m.id,
           title: m.title,
           description: m.description,
-          genre: custom ? 'Custom' : m.genre,
-          custom_genre: custom ? m.genre : '',
+          genre: custom ? 'Custom' : own,
+          custom_genre: custom ? own : '',
+          adult: m.genre.includes(ADULT),
           year: m.year,
           embed_link: m.embed_link,
           download_link: m.download_link,
