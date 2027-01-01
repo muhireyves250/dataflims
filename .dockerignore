@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+!.env.example
+*.sql
+*.log
+data
+node_modules
+client/node_modules
+client/dist

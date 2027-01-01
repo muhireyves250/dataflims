@@ -1,0 +1,34 @@
+{
+  "name": "timebox",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k \"node --watch server/index.js\" \"npm --prefix client run dev\"",
+    "dev:server": "node --watch server/index.js",
+    "dev:client": "npm --prefix client run dev",
+    "install:all": "npm install && npm --prefix client install",
+    "build": "npm --prefix client run build",
+    "start": "node server/index.js",
+    "import:mysql": "node server/import-mysql.js",
+    "import:json": "node server/import-json.js",
+    "migrate:live": "node server/migrate-live.js",
+    "import:dump": "node server/import-dump.js",
+    "admin:password": "node server/set-admin-password.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cookie-session": "^2.1.1",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "multer": "^2.5.0",
+    "mysql2": "^3.14.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

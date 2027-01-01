@@ -1,0 +1,25 @@
+# Local dependencies and generated frontend output
+node_modules/
+client/node_modules/
+client/dist/
+
+# Local runtime data, uploads, and logs
+data/
+uploads/*.txt
+uploads/*.log
+error_log
+*.log
+
+# Local environment and editor files
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+*.local
+
+# Database dumps contain customer data
+*.sql
+
+# Old copies of the design, kept on this computer only
+design-backups/

@@ -1,0 +1,283 @@
+/* One file covers every weight. */
+@font-face { font-family: Outfit; font-weight: 100 900; font-style: normal; font-display: swap; src: url('/fonts/outfit.woff2') format('woff2'); }
+
+@tailwind base;
+@tailwind components;
+
+/* Big headings sit a little tighter, as the font is drawn wide. */
+@layer base { h1, h2, h3 { letter-spacing: -0.02em; } }
+
+.gradient-red-black { background: linear-gradient(135deg, #111111 0%, #ef4444 100%); }
+.scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+
+@media (max-width: 768px) {
+  video, iframe {
+    -webkit-overflow-scrolling: touch;
+  }
+  .aspect-video {
+    position: relative;
+    padding-bottom: 56.25%;
+  }
+  .aspect-video > * {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+/* Hero */
+@keyframes hero-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes hero-timer {}
+@keyframes hero-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes hero-poster-in { from { opacity: 0; transform: translate(-50%, -46%) scale(0.96); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+.hero-progress { animation-name: hero-progress; animation-timing-function: linear; animation-fill-mode: forwards; }
+/* Only when the slide changes: a fresh page shows the title at once. */
+.hero-copy.is-change { animation: hero-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.hero-poster { animation: hero-poster-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.text-balance { text-wrap: balance; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-copy, .hero-poster { animation: none; }
+  /* The animation also times the slides, so it keeps running with nothing moving. */
+  .hero-progress { animation-name: hero-timer; transform: none; }
+}
+
+/* Install card */
+@keyframes install-rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+.install-card { animation: install-rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .install-card { animation: none; } }
+
+/* Translator voice wave */
+.vj-wave span { width: 3px; border-radius: 2px; background: #8fbcec; animation: vj-wave 1.1s ease-in-out infinite; }
+.vj-wave span:nth-child(1) { height: 40%; animation-delay: -0.9s; }
+.vj-wave span:nth-child(2) { height: 100%; animation-delay: -0.6s; }
+.vj-wave span:nth-child(3) { height: 65%; animation-delay: -0.3s; }
+.vj-wave span:nth-child(4) { height: 85%; }
+@keyframes vj-wave { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+.vj-wave span { transform-origin: bottom; }
+@media (prefers-reduced-motion: reduce) { .vj-wave span { animation: none; } }
+
+/* Hero poster stage */
+@keyframes hero-stage-in { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
+.hero-stage-in { animation: hero-stage-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.poster-reflection { -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent 75%); mask-image: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent 75%); }
+@media (prefers-reduced-motion: reduce) {
+  .hero-stage-in { animation: none; }
+  .poster-tilt { transform: none !important; }
+}
+
+/* Hero queue deck */
+.deck-card { transform: translateX(var(--deck-x)) scale(var(--deck-scale)); }
+.deck-card:hover, .deck-card:focus-visible { transform: translateX(calc(var(--deck-x) + 14px)) scale(calc(var(--deck-scale) + 0.02)); }
+@media (prefers-reduced-motion: reduce) { .deck-card { transition: none !important; } }
+@keyframes hero-stage-pop { from { transform: translateY(10px) scale(0.97); } to { transform: none; } }
+@keyframes hero-img-fade { from { opacity: 0; } to { opacity: 1; } }
+.hero-stage-pop { animation: hero-stage-pop 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.hero-img-fade { animation: hero-img-fade 0.6s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .hero-stage-pop, .hero-img-fade { animation: none; } }
+@media (prefers-reduced-motion: reduce) { [aria-label="Browse by genre"] { transition: none !important; } }
+
+/* Shelves: a whole number of cards always fits the row (no half cards at the edge). */
+.shelf-track { --n: 2.2; --gap: 14px; column-gap: var(--gap); }
+/* Phones show two cards and a bit so the row clearly scrolls; larger screens fit whole cards. */
+@media (min-width: 640px) { .shelf-track { --n: 3; --gap: 16px; } }
+@media (min-width: 900px) { .shelf-track { --n: 4; } }
+@media (min-width: 1150px) { .shelf-track { --n: 5; --gap: 20px; } }
+@media (min-width: 1440px) { .shelf-track { --n: 6; } }
+.shelf-card { width: calc((100% - (var(--n) - 1) * var(--gap)) / var(--n)); flex-shrink: 0; scroll-snap-align: start; }
+
+/* Sign-in poster wall: columns drift slowly in opposite directions */
+@keyframes auth-wall-up { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+@keyframes auth-wall-down { from { transform: translateY(-50%); } to { transform: translateY(0); } }
+.auth-wall-col { animation: auth-wall-up 70s linear infinite; }
+.auth-wall-col.auth-wall-down { animation-name: auth-wall-down; }
+@keyframes auth-card-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+.auth-card { animation: auth-card-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .auth-wall-col, .auth-card { animation: none; } }
+
+/* Reserve the scrollbar's space so locking scroll behind a window never shifts the page. */
+html { scrollbar-gutter: stable; }
+html:has(.auth-backdrop) { overflow: hidden; }
+@keyframes auth-fade { from { opacity: 0; } to { opacity: 1; } }
+.auth-backdrop { animation: auth-fade 0.25s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .auth-backdrop { animation: none; } }
+
+/* Poster fan: side posters tuck behind the big one and lean outward, like a hand of cards. */
+.fan { --pw: min(52vw, 262px); width: var(--pw); aspect-ratio: 0.674; }
+/* Computers: sized to its half of the screen, and smaller on short laptop screens so all of it stays in view. */
+@media (min-width: 1024px) { .fan { --pw: clamp(205px, min(19.5vw, 41vh), 345px); } }
+.fan-card {
+  border-radius: calc(var(--pw) * 0.24);
+  transform: translateX(calc(var(--pw) * var(--x))) rotate(var(--lean)) scale(var(--s));
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.4s ease;
+}
+@media (prefers-reduced-motion: reduce) { .fan-card { transition: none; } }
+
+/* Brand logo: still, with a slight lift in brightness on hover. */
+.brand-logo { transition: filter 0.2s ease; }
+a:hover > .brand-logo { filter: brightness(1.12); }
+
+/* Skeleton loading (admin pages only): soft panels with a light that drifts across them. */
+.skeleton, .skeleton-strong { overflow: hidden; background: rgba(255, 255, 255, 0.05); }
+.skeleton:not(.absolute) { position: relative; }
+.skeleton-strong { background: rgba(255, 255, 255, 0.09); }
+.skeleton::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.07) 50%, rgba(255, 255, 255, 0) 100%);
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+@keyframes skeleton-shimmer { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .skeleton::after { animation: none; display: none; } }
+
+/* Account menu opens with a short drop-in. */
+@keyframes account-menu-in { from { opacity: 0; transform: translateY(-6px) scale(0.98); } to { opacity: 1; transform: none; } }
+.account-menu { transform-origin: top right; animation: account-menu-in 0.18s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .account-menu { animation: none; } }
+
+/* Mobile search bar slides down under the header. */
+@keyframes mobile-search-in { from { opacity: 0; transform: scaleX(0.96); } to { opacity: 1; transform: none; } }
+.mobile-search { animation: mobile-search-in 0.2s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .mobile-search { animation: none; } }
+
+/* Phones: floating windows rise from the bottom as a sheet. */
+@keyframes auth-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@media (max-width: 639px) {
+  .auth-card.auth-sheet { animation: auth-sheet-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+}
+@media (prefers-reduced-motion: reduce) { .auth-card.auth-sheet { animation: none; } }
+
+/* Touch screens: no hover, so keep posters still after a tap. */
+@media (hover: none) { .movie-card img { transform: none !important; } }
+
+/* Scrollbars in the site's colours: a slim dark rail with a red thumb on hover. */
+html { scrollbar-width: thin; scrollbar-color: #323d4d #0b1018; }
+.admin-scroll, .select-menu { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) transparent; }
+.admin-scroll:hover, .select-menu:hover { scrollbar-color: rgba(220, 38, 38, 0.75) transparent; }
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: #0b1018; }
+  ::-webkit-scrollbar-thumb { background: #323d4d; border-radius: 999px; border: 3px solid #0b1018; }
+  ::-webkit-scrollbar-thumb:hover { background: #56657b; }
+}
+
+/* Dropdown lists open with a short fade and drop. */
+.select-menu { animation: select-in 0.16s ease-out; }
+@keyframes select-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .select-menu { animation: none; } }
+
+/* Every page: a blue light at the top that fades into the background. */
+.top-glow { background-image: linear-gradient(#131c2a, #0b1018 760px); background-repeat: no-repeat; }
+
+/* Page background poster. Blurred small and then scaled up, which is much lighter work than blurring a full screen. */
+.backdrop-poster {
+  position: absolute; left: 35%; top: 35%; width: 30%; height: 30%; object-fit: cover;
+  filter: blur(14px) saturate(1.5); transform: scale(4.2); transition: opacity 1s ease;
+}
+@media (prefers-reduced-motion: reduce) { .backdrop-poster { transition: none; } }
+
+/* Poster shape: sides that bow out slightly and melt into the corners (a superellipse), at any size. */
+.poster-shape { overflow: hidden; clip-path: polygon(100.00% 50.00%, 100.00% 53.28%, 100.00% 56.58%, 100.00% 59.94%, 99.99% 63.39%, 99.96% 66.96%, 99.88% 70.66%, 99.71% 74.52%, 99.38% 78.51%, 98.77% 82.58%, 97.70% 86.60%, 95.99% 90.33%, 93.53% 93.53%, 90.33% 95.99%, 86.60% 97.70%, 82.58% 98.77%, 78.51% 99.38%, 74.52% 99.71%, 70.66% 99.88%, 66.96% 99.96%, 63.39% 99.99%, 59.94% 100.00%, 56.58% 100.00%, 53.28% 100.00%, 50.00% 100.00%, 46.72% 100.00%, 43.42% 100.00%, 40.06% 100.00%, 36.61% 99.99%, 33.04% 99.96%, 29.34% 99.88%, 25.48% 99.71%, 21.49% 99.38%, 17.42% 98.77%, 13.40% 97.70%, 9.67% 95.99%, 6.47% 93.53%, 4.01% 90.33%, 2.30% 86.60%, 1.23% 82.58%, 0.62% 78.51%, 0.29% 74.52%, 0.12% 70.66%, 0.04% 66.96%, 0.01% 63.39%, 0.00% 59.94%, 0.00% 56.58%, 0.00% 53.28%, 0.00% 50.00%, 0.00% 46.72%, 0.00% 43.42%, 0.00% 40.06%, 0.01% 36.61%, 0.04% 33.04%, 0.12% 29.34%, 0.29% 25.48%, 0.62% 21.49%, 1.23% 17.42%, 2.30% 13.40%, 4.01% 9.67%, 6.47% 6.47%, 9.67% 4.01%, 13.40% 2.30%, 17.42% 1.23%, 21.49% 0.62%, 25.48% 0.29%, 29.34% 0.12%, 33.04% 0.04%, 36.61% 0.01%, 40.06% 0.00%, 43.42% 0.00%, 46.72% 0.00%, 50.00% 0.00%, 53.28% 0.00%, 56.58% 0.00%, 59.94% 0.00%, 63.39% 0.01%, 66.96% 0.04%, 70.66% 0.12%, 74.52% 0.29%, 78.51% 0.62%, 82.58% 1.23%, 86.60% 2.30%, 90.33% 4.01%, 93.53% 6.47%, 95.99% 9.67%, 97.70% 13.40%, 98.77% 17.42%, 99.38% 21.49%, 99.71% 25.48%, 99.88% 29.34%, 99.96% 33.04%, 99.99% 36.61%, 100.00% 40.06%, 100.00% 43.42%, 100.00% 46.72%); }
+.play-mark { color: #fff; filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.7)); }
+
+/* Dark bar whose top edge rises in a wide, soft curve. */
+.curved-top { border-radius: 26% 26% 0 0 / 46px 46px 0 0; }
+@media (min-width: 768px) { .curved-top { border-radius: 18% 18% 0 0 / 90px 90px 0 0; } }
+
+/* Footer and phone bar: deep blue (from the logo) lit from the top, with a bright line that fades along the curve. */
+.footer-glow {
+  border-top: 1.5px solid rgba(160, 195, 235, 0.42);
+  background:
+    radial-gradient(55% 90% at 50% 0, rgba(110, 165, 225, 0.09), transparent 70%),
+    linear-gradient(180deg, #172435 0%, #101824 55%, #0b111a 100%);
+  box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.35);
+}
+
+/* Header box: the footer's blue, slightly see-through until the page scrolls under it. */
+.header-blue {
+  border-color: rgba(160, 195, 235, 0.34);
+  background:
+    radial-gradient(60% 140% at 50% 0, rgba(110, 165, 225, 0.08), transparent 70%),
+    linear-gradient(180deg, rgba(27, 42, 62, 0.97), rgba(18, 28, 42, 0.97));
+  box-shadow: 0 12px 32px -16px rgba(0, 0, 0, 0.7);
+}
+.header-blue.is-scrolled {
+  background:
+    radial-gradient(60% 140% at 50% 0, rgba(110, 165, 225, 0.08), transparent 70%),
+    linear-gradient(180deg, rgba(27, 42, 62, 0.98), rgba(18, 28, 42, 0.98));
+  box-shadow: 0 16px 40px -14px rgba(0, 0, 0, 0.85);
+}
+
+/* Footer links: the text brightens and a thin line draws itself in from the left. */
+.footer-link { position: relative; transition: color 0.25s ease; }
+.footer-link::after {
+  content: ''; position: absolute; left: var(--line-from, 0px); right: 0; bottom: -3px; height: 1px;
+  background: linear-gradient(90deg, #8fbcec, rgba(143, 188, 236, 0.25));
+  transform: scaleX(0); transform-origin: right; transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.footer-link:hover, .footer-link:focus-visible { color: #fff; }
+.footer-link:hover::after, .footer-link:focus-visible::after { transform: scaleX(1); transform-origin: left; }
+/* With an icon in front, the line starts under the words. */
+.footer-link:has(> svg) { --line-from: 30px; }
+.footer-link > svg { transition: color 0.25s ease, opacity 0.25s ease; opacity: 0.9; }
+.footer-link:hover > svg, .footer-link:focus-visible > svg { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .footer-link::after { transition: none; } }
+
+/* Side panels (phone menu, genre list): the same blue-lit surface and edge as the header. */
+.panel-blue {
+  border: 1px solid rgba(160, 195, 235, 0.34);
+  background:
+    radial-gradient(120% 220px at 50% 0, rgba(110, 165, 225, 0.16), transparent 75%),
+    linear-gradient(180deg, #1b2a3e 0%, #121c2a 45%, #0e1622 100%);
+}
+
+/* The VIP plan's box, and the VIP button: the logo's bright blue. */
+.vip-card, .vip-button {
+  position: relative; isolation: isolate; overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22), 0 8px 20px -10px rgba(60, 110, 230, 0.9);
+  transition: color 0.25s ease, box-shadow 0.25s ease;
+}
+/* Hover: white slides in from the left and the words turn blue. Only with a mouse, so it never sticks after a tap. */
+.vip-button::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; background: #fff;
+  transform: scaleX(0); transform-origin: right; transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@media (hover: hover) {
+  .vip-button:hover { color: #1d4fa8; box-shadow: 0 10px 26px -8px rgba(143, 188, 236, 0.7); }
+  .vip-button:hover::before { transform: scaleX(1); transform-origin: left; }
+}
+@media (prefers-reduced-motion: reduce) { .vip-button::before { transition: none; } }
+.vip-button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* The movie player: poster fading into the dark on its left, and the time line. */
+@media (orientation: landscape) {
+  .player-poster {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%, #000 80%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 45%, #000 80%, transparent);
+  }
+}
+/* A movie's own page: its picture melts into the page at the sides and bottom. */
+.stage-art { -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent); }
+@media (min-width: 1024px) {
+  .stage-art {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 40%, #000 72%, transparent), linear-gradient(180deg, #000 60%, transparent 96%);
+    mask-image: linear-gradient(90deg, transparent, #000 40%, #000 72%, transparent), linear-gradient(180deg, #000 60%, transparent 96%);
+    -webkit-mask-composite: source-in; mask-composite: intersect;
+  }
+}
+.player-time { appearance: none; height: 28px; background: transparent; cursor: pointer; }
+.player-time:disabled { cursor: default; }
+.player-time::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 6px;
+  background: linear-gradient(90deg, #4b8fe6 var(--done, 0%), rgba(255, 255, 255, 0.35) var(--done, 0%));
+}
+.player-time::-moz-range-track { height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.35); }
+.player-time::-moz-range-progress { height: 6px; border-radius: 6px; background: #4b8fe6; }
+.player-time::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(75, 143, 230, 0.55); }
+.player-time::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(75, 143, 230, 0.55); }
+.player-time:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 8px; }
+
+/* Last, so a class written on an element wins over the rules above. */
+@tailwind utilities;
