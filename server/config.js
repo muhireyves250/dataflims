@@ -20,10 +20,10 @@ export const config = {
   sessionSecret: process.env.SESSION_SECRET || randomBytes(32).toString('hex'),
   subscriptionPriceMonthly: 3000,
   subscriptionPriceWeekly: 1000,
-  whatsappNumber: '250793768305',
-  whatsappDisplay: '0793 768 305',
+  whatsappNumber: '250793557670',
+  whatsappDisplay: '0793 557 670',
   // MTN MoMo number clients pay to. The Subscribe page shows *182*1*1*<number>*<price># and dials it.
-  momoNumber: (process.env.MOMO_NUMBER || '0793768305').replace(/\D/g, ''),
+  momoNumber: (process.env.MOMO_NUMBER || '0793557670').replace(/\D/g, ''),
   // Name MoMo shows when paying, so clients can check they are paying the right person.
   momoName: process.env.MOMO_NAME || '',
   // Footer contact and social links. Leave a value empty to hide it.

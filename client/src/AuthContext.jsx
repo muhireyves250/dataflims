@@ -10,8 +10,8 @@ export function AuthProvider({ children }) {
     appName: 'Dataflims',
     subscriptionPriceMonthly: 3000,
     subscriptionPriceWeekly: 1000,
-    whatsappNumber: '250793768305',
-    whatsappDisplay: '0793 768 305',
+    whatsappNumber: '250793557670',
+    whatsappDisplay: '0793 557 670',
     ...peek('/api/config'),
   }));
   const [loading, setLoading] = useState(true);
