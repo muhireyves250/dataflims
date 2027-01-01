@@ -165,7 +165,7 @@ export default function Header() {
       className="sticky top-[var(--freebar,0px)] inset-x-0 z-50 pt-3 px-3 sm:px-6 lg:px-8"
     >
       <div
-        className={`max-w-[1456px] mx-auto h-[62px] lg:h-[72px] pl-3.5 pr-2 sm:pl-5 lg:pl-6 lg:pr-3 flex lg:grid lg:grid-cols-[1fr_auto_1fr] items-center gap-3 lg:gap-6 rounded-[18px] border backdrop-blur-xl transition-colors duration-300 ${
+        className={`max-w-[1456px] mx-auto h-[62px] lg:h-[72px] pl-3.5 pr-2 sm:pl-5 lg:pl-6 lg:pr-3 flex lg:grid lg:grid-cols-[1fr_auto_1fr] items-center gap-3 lg:gap-6 rounded-[18px] border transition-colors duration-300 ${
           scrolled ? 'header-blue is-scrolled' : 'header-blue'
         }`}
       >
