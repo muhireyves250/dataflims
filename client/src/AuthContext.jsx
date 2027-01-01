@@ -10,8 +10,8 @@ export function AuthProvider({ children }) {
     appName: 'TimeBox',
     subscriptionPriceMonthly: 3000,
     subscriptionPriceWeekly: 1000,
-    whatsappNumber: '250788788448',
-    whatsappDisplay: '0788 788 448',
+    whatsappNumber: '250793768305',
+    whatsappDisplay: '0793 768 305',
     ...peek('/api/config'),
   }));
   const [loading, setLoading] = useState(true);
