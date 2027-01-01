@@ -43,7 +43,7 @@ export default function BottomNav() {
         <Item to="/" icon={Reel} label="Home" active={!plans && page.pathname === '/'} />
         <Item to="/saved" icon={Heart} label="Saved" active={!plans && page.pathname === '/saved'} />
         <Item to="/subscribe" state={{ background: page }} icon={Ticket} label="VIP" active={plans} />
-        <Item icon={UserRound} label="Account and menu" onClick={() => window.dispatchEvent(new Event('timebox:toggle-menu'))} />
+        <Item icon={UserRound} label="Account and menu" onClick={() => window.dispatchEvent(new Event('dataflims:toggle-menu'))} />
       </div>
     </nav>
   );

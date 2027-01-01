@@ -1,5 +1,5 @@
 // One-time move of the old live site's phpMyAdmin dump into Neon:
-//   npm run import:dump -- /path/to/TIMEBOX.sql
+//   npm run import:dump -- /path/to/dataflims.sql
 // Refuses to run if the database already has users or movies, so it can't overwrite live data.
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -8,7 +8,7 @@ import { db, createSchema, ensureDefaultAdmin, syncIdCounters, upsertRows } from
 import { hashPassword } from './helpers.js';
 
 const TABLES = ['admins', 'users', 'movies', 'movie_parts', 'user_movie_plays', 'payment_requests'];
-const LEFT_OUT_USERS = ['migrator_bot_01@timebox.local']; // Scraping account; its password is in the repo history.
+const LEFT_OUT_USER = 'migrator_bot_01@'; // Start of its email. Scraping account; its password is in the repo history.
 
 // Reads `INSERT INTO `table` (cols) VALUES (...), (...);` statements, honouring quotes and backslash escapes.
 function parseDump(sql) {
@@ -57,7 +57,7 @@ function clean(data) {
   const utcNow = new Date().toISOString().replace('T', ' ').slice(0, 19);
 
   // Emails are compared in lower case at sign-in; MySQL ignored case but Postgres doesn't.
-  const users = data.users.filter((u) => !LEFT_OUT_USERS.includes(u.email));
+  const users = data.users.filter((u) => !String(u.email).startsWith(LEFT_OUT_USER));
   notes.push(`Left out ${data.users.length - users.length} scraping account(s)`);
   let lowered = 0;
   const names = new Set();
@@ -114,7 +114,7 @@ function localPaymentMethods() {
 
 async function main() {
   const file = process.argv[2];
-  if (!file || !fs.existsSync(file)) throw new Error('Give the path to the .sql file: npm run import:dump -- /path/to/TIMEBOX.sql');
+  if (!file || !fs.existsSync(file)) throw new Error('Give the path to the .sql file: npm run import:dump -- /path/to/dataflims.sql');
   await createSchema();
   const { c: existing } = await db.get('SELECT (SELECT COUNT(*) FROM users) + (SELECT COUNT(*) FROM movies) AS c');
   if (existing > 0) throw new Error(`The database already has ${existing} users/movies. Nothing was changed.`);

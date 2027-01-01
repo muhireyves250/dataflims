@@ -13,7 +13,7 @@ const NAV = [
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 
-const SEEN_KEY = 'timebox_admin_seen_user';
+const SEEN_KEY = 'dataflims_admin_seen_user';
 const BADGE_EVENT = 'admin:badges';
 
 // Ask the menu to refresh its counts, e.g. right after approving a payment.

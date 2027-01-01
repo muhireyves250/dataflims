@@ -3,7 +3,12 @@ import path from 'node:path';
 import { db, initDb, setMeta, syncIdCounters } from './db.js';
 import { hashPassword } from './helpers.js';
 
-const BASE_URL = 'https://agasobanuyetimebox.net';
+// Address of the old site to copy from, e.g. https://example.com
+const BASE_URL = (process.env.OLD_SITE_URL || '').replace(/\/+$/, '');
+if (!BASE_URL) {
+  console.error('Set OLD_SITE_URL to the address of the old site first.');
+  process.exit(1);
+}
 const UPLOAD_DIR = path.resolve('uploads');
 
 async function getAuthCookie() {
@@ -119,7 +124,7 @@ async function scrapeMovieDetails(cookie, movieId, knownParts = []) {
 
 async function runMigration() {
   await initDb();
-  console.log('--- Starting TimeBox Migration from Live Site ---');
+  console.log('--- Starting Migration from Live Site ---');
   const cookie = await getAuthCookie();
   console.log('Obtained auth cookie:', cookie);
 

@@ -78,7 +78,7 @@ app.use(cors({
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieSession({
-  name: 'timebox.sid',
+  name: 'dataflims.sid',
   keys: [config.sessionSecret],
   httpOnly: true,
   sameSite: 'lax',
@@ -1074,7 +1074,7 @@ async function boot() {
   }
   await setMeta('booted_at', new Date().toISOString());
   app.listen(config.port, () => {
-    console.log(`TimeBox running on http://localhost:${config.port}`);
+    console.log(`Dataflims running on http://localhost:${config.port}`);
   });
 }
 

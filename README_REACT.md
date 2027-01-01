@@ -1,6 +1,6 @@
-﻿# TimeBox â€” React.js + SQLite Edition
+﻿# Dataflims â€” React.js + SQLite Edition
 
-This is the modernized React.js + SQLite version of the TimeBox movie streaming and download platform. The frontend UI, styles, responsive layout, dark theme, and features have been preserved with pixel-perfect fidelity.
+This is the modernized React.js + SQLite version of the Dataflims movie streaming and download platform. The frontend UI, styles, responsive layout, dark theme, and features have been preserved with pixel-perfect fidelity.
 
 ## Architecture
 
@@ -13,7 +13,7 @@ This is the modernized React.js + SQLite version of the TimeBox movie streaming 
   - Native SQLite driver (`node:sqlite DatabaseSync`) â€” zero native C++ compilation issues.
   - Session cookies, bcrypt password hashing, and CSRF protection.
 - **Database**: [SQLite](https://www.sqlite.org/)
-  - A local SQLite database is created at `data/timebox.sqlite` when the server starts.
+  - A local SQLite database is created at `data/dataflims.sqlite` when the server starts.
   - Runtime databases and exports are excluded from Git because they can contain account data.
 
 ## Configuration

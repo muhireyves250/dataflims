@@ -7,7 +7,7 @@ import { thumbnailUrl } from './helpers.js';
 // Search engines and link previews (WhatsApp, Facebook, X) read the HTML before any script runs,
 // so the server writes each page's title, description and picture into index.html.
 
-const BRAND = 'Agasobanuye TimeBox';
+const BRAND = 'Agasobanuye Dataflims';
 const HOME_TITLE = `${BRAND} – Filime z'agasobanuye | Translated movies in Kinyarwanda`;
 const HOME_DESCRIPTION = "Reba filime z'agasobanuye mu Kinyarwanda. Watch and download agasobanuye movies translated by your favourite VJs, like VJ Steppin: action, adventure, animation, TV series and more.";
 // File-style names such as "Checkered.Ninja." read better, and match searches, with spaces.
@@ -107,7 +107,7 @@ async function pageInfo(req) {
         '@context': 'https://schema.org',
         '@type': 'WebSite',
         name: BRAND,
-        alternateName: 'TimeBox',
+        alternateName: 'Dataflims',
         url: `${site}/`,
         inLanguage: 'rw',
         potentialAction: { '@type': 'SearchAction', target: `${site}/?q={search_term_string}`, 'query-input': 'required name=search_term_string' },

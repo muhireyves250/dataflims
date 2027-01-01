@@ -7,7 +7,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [admin, setAdmin] = useState(null);
   const [config, setConfig] = useState(() => ({
-    appName: 'TimeBox',
+    appName: 'Dataflims',
     subscriptionPriceMonthly: 3000,
     subscriptionPriceWeekly: 1000,
     whatsappNumber: '250793768305',

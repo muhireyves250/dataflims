@@ -16,7 +16,7 @@ export const config = {
   // Railway sets its own variables, so this is also true there when NODE_ENV was forgotten.
   production: process.env.NODE_ENV === 'production' || Boolean(process.env.RAILWAY_ENVIRONMENT_NAME || process.env.RAILWAY_ENVIRONMENT),
   port: Number(process.env.PORT || 4000),
-  appName: 'TimeBox',
+  appName: 'Dataflims',
   sessionSecret: process.env.SESSION_SECRET || randomBytes(32).toString('hex'),
   subscriptionPriceMonthly: 3000,
   subscriptionPriceWeekly: 1000,
@@ -44,21 +44,21 @@ export const config = {
   staticMode: !process.env.DATABASE_URL,
   staticMovies: path.join(__dirname, 'movies.json'),
   // The old SQLite file, only read by `npm run migrate:neon`.
-  dbPath: path.join(rootDir, 'data', 'timebox.sqlite'),
+  dbPath: path.join(rootDir, 'data', 'dataflims.sqlite'),
   clientDist: path.join(rootDir, 'client', 'dist'),
   mysql: {
     host: process.env.MYSQL_HOST || 'localhost',
     user: process.env.MYSQL_USER || '',
     password: process.env.MYSQL_PASSWORD || '',
-    database: process.env.MYSQL_DATABASE || 'timebox',
+    database: process.env.MYSQL_DATABASE || 'dataflims',
     port: Number(process.env.MYSQL_PORT || 3306),
   },
-  // Public address of the site, used in links inside emails (e.g. https://timebox.rw).
+  // Public address of the site, used in links inside emails (e.g. https://dataflims.rw).
   appUrl: (process.env.APP_URL || '').replace(/\/+$/, ''),
   email: {
     // Resend (https://resend.com). Without a key, emails go to uploads/email_log.txt.
     resendApiKey: process.env.RESEND_API_KEY || '',
-    from: process.env.EMAIL_FROM || 'TimeBox <onboarding@resend.dev>',
+    from: process.env.EMAIL_FROM || 'Dataflims <onboarding@resend.dev>',
   },
   // Optional: lets the server find a movie's trailer on YouTube automatically.
   youtubeApiKey: process.env.YOUTUBE_API_KEY || '',

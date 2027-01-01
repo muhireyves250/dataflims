@@ -56,7 +56,7 @@ export default function MobileSidebar({ open, onClose, onLogout }) {
     onClose();
     if (!window.matchMedia('(min-width: 768px)').matches) return;
     e.preventDefault();
-    window.dispatchEvent(new Event('timebox:open-genres'));
+    window.dispatchEvent(new Event('dataflims:open-genres'));
   }
 
   return createPortal(

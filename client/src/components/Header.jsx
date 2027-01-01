@@ -119,11 +119,11 @@ export default function Header() {
   useEffect(() => {
     const openGenres = () => { setMenuOpen(false); setGenresOpen(true); };
     const toggleMenu = () => setMenuOpen((v) => !v);
-    window.addEventListener('timebox:open-genres', openGenres);
-    window.addEventListener('timebox:toggle-menu', toggleMenu);
+    window.addEventListener('dataflims:open-genres', openGenres);
+    window.addEventListener('dataflims:toggle-menu', toggleMenu);
     return () => {
-      window.removeEventListener('timebox:open-genres', openGenres);
-      window.removeEventListener('timebox:toggle-menu', toggleMenu);
+      window.removeEventListener('dataflims:open-genres', openGenres);
+      window.removeEventListener('dataflims:toggle-menu', toggleMenu);
     };
   }, []);
 

@@ -18,7 +18,7 @@ export default function Genres() {
     const toSidebar = () => {
       if (!wide.matches) return;
       navigate('/', { replace: true });
-      setTimeout(() => window.dispatchEvent(new Event('timebox:open-genres')), 50);
+      setTimeout(() => window.dispatchEvent(new Event('dataflims:open-genres')), 50);
     };
     toSidebar();
     wide.addEventListener('change', toSidebar);
