@@ -67,7 +67,7 @@ function emailLayout({ preheader, heading, intro, button, details = '', note = '
 
       <tr><td align="center" style="padding:0 0 22px">
         ${logo
-          ? `<a href="${escapeHtml(site || '#')}" style="text-decoration:none"><img src="${escapeHtml(logo)}" width="96" height="84" alt="${brand}" style="display:block;width:96px;height:84px;border:0;outline:none;color:#ef4444;font:800 20px ${font}"></a>`
+          ? `<a href="${escapeHtml(site || '#')}" style="text-decoration:none"><img src="${escapeHtml(logo)}" width="94" height="84" alt="${brand}" style="display:block;width:94px;height:84px;border:0;outline:none;color:#ef4444;font:800 20px ${font}"></a>`
           : `<span style="font:800 22px ${font};color:#ffffff">${brand}</span>`}
       </td></tr>
 
