@@ -76,7 +76,7 @@ export default function App() {
       <Route path="/register" element={account(<Register />)} />
       <Route path="/forgot-password" element={account(<ForgotPassword />)} />
       <Route path="/reset-password" element={account(<ResetPassword />)} />
-      <Route path="/subscribe" element={account(<Subscribe />)} />
+      <Route path="/subscribe" element={<Subscribe />} />
       <Route path="/movies/:id" element={<Movie />} />
       <Route path="/movies/:id/play" element={<Play />} />
       <Route path="/admin/login" element={account(<AdminLogin />)} />
@@ -94,7 +94,7 @@ export default function App() {
         <Route path="/login" element={accountWindow(<LoginModal />)} />
         <Route path="/register" element={accountWindow(<RegisterModal />)} />
         <Route path="/forgot-password" element={accountWindow(<ForgotModal />)} />
-        <Route path="/subscribe" element={accountWindow(<SubscribeModal />)} />
+        <Route path="/subscribe" element={<SubscribeModal />} />
       </Routes>
     )}
     </NavigationContext.Provider>

@@ -17,7 +17,8 @@ export function GoogleButton({ label }) {
   const location = useLocation();
   // Return to the page under the window (or this page) after Google sends the visitor back.
   const bg = location.state?.background;
-  const returnTo = bg ? `${bg.pathname}${bg.search || ''}` : '/';
+  // Anyone on the way to VIP goes on to it.
+  const returnTo = location.state?.next || (bg ? `${bg.pathname}${bg.search || ''}` : '/');
   return (
     <a
       href={`/api/auth/google?returnTo=${encodeURIComponent(returnTo)}`}
@@ -35,7 +36,7 @@ export function SignInReason() {
   if (!next) return null;
   return (
     <p role="status" className="mb-4 rounded-xl border border-brand-light/40 bg-brand/20 px-4 py-3 text-[15px] leading-snug text-white">
-      {next.includes('reason=quality') ? 'HD is for VIP members. ' : ''}{next.includes('reason=download') ? 'Downloads are for VIP members. ' : ''}Sign in or create an account, then choose VIP.
+      {next.includes('reason=quality') ? 'HD is for VIP members. ' : ''}{next.includes('reason=download') ? 'Downloads are for VIP members. ' : ''}Sign in or create an account, then pay for VIP.
     </p>
   );
 }

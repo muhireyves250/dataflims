@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Check, Copy, Smartphone } from 'lucide-react';
 import SiteLayout from '../layouts/SiteLayout.jsx';
 import { api } from '../api.js';
@@ -35,11 +35,51 @@ function Notice({ tone = 'info', title, children }) {
 
 const field = 'w-full h-10 rounded-xl bg-white/[0.09] border border-white/25 px-4 text-[15px] text-white placeholder:text-zinc-500 hover:border-white/50 focus:outline-none focus:border-white/50 transition-colors';
 
+const OFFERS = [
+  { name: 'Free', points: ['Watch every movie', 'MID and LOW quality', 'No account needed'] },
+  { name: 'VIP', vip: true, points: ['Everything in Free', 'HD, where a movie has it', 'Download movies'] },
+];
+
+// What a visitor sees before signing in: what is free, what VIP adds, and how to get it.
+// open: false while the site runs without a database, so nobody can have an account yet.
+function GuestOffer({ price, open }) {
+  const location = useLocation();
+  // Signing in or creating an account leads back here, to the payment.
+  const state = { ...location.state, next: `/subscribe${location.search}` };
+  const button = 'h-12 inline-flex items-center justify-center rounded-xl border text-[15px] font-semibold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        {OFFERS.map((o) => (
+          <section key={o.name} className={`rounded-2xl px-3.5 sm:px-4 py-4 ${o.vip ? 'vip-card' : 'border border-white/[0.18] bg-white/[0.07]'}`}>
+            <h2 className="text-[15px] font-semibold text-white">{o.name}</h2>
+            <p className="mt-0.5 text-[18px] sm:text-[20px] leading-tight font-extrabold text-white"><span className="whitespace-nowrap">{o.vip ? price : 'RWF 0'}</span>{o.vip && <>{' '}<span className="inline-block text-[13px] font-medium text-white/90">/ month</span></>}</p>
+            <ul className="mt-3 space-y-2">
+              {o.points.map((point) => (
+                <li key={point} className="flex items-start gap-2 text-[13.5px] leading-snug text-zinc-100"><Check className="w-4 h-4 mt-px shrink-0" aria-hidden="true" />{point}</li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      {open ? (
+        <>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <Link to="/register" replace state={state} className={`${button} border-transparent bg-brand hover:bg-brand-dark`}>Create account</Link>
+            <Link to="/login" replace state={state} className={`${button} border-white/25 bg-white/[0.08] hover:border-white/50`}>Sign in</Link>
+          </div>
+          <p className="text-center text-[13px] leading-relaxed text-zinc-400">Next, you pay {price} with Mobile Money. We check the payment and turn on your VIP.</p>
+        </>
+      ) : (
+        <p role="status" className="rounded-xl border border-brand-light/40 bg-brand/20 px-4 py-3 text-center text-[14.5px] leading-relaxed text-white">VIP opens soon. Until then, watch for free in MID and LOW, without an account.</p>
+      )}
+    </div>
+  );
+}
+
 // The plan form, shared by the floating window and the full page.
 function SubscribeBody() {
   const { user, config, loading, refresh } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
   const [params] = useSearchParams();
   const reason = params.get('reason') || '';
   const [status, setStatus] = useState(null);
@@ -50,10 +90,6 @@ function SubscribeBody() {
   const [methodId, setMethodId] = useState('');
   const [form, setForm] = useState({ full_name: '', phone: '', email: '', provider: '', plan: 'monthly', note: '' });
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
-
-  useEffect(() => {
-    if (!loading && !user) navigate('/login', { replace: true, state: { next: `/subscribe${location.search}`, background: location.state?.background || { pathname: '/', search: '' } } });
-  }, [loading, user, navigate, location.state, location.search]);
 
   useEffect(() => {
     if (!user) return;
@@ -155,7 +191,7 @@ function SubscribeBody() {
   return (
     <>
       {notice && <div className="-mt-1 mb-4">{notice}</div>}
-        {status === null ? (
+        {!loading && !user ? (!config.freeMode && <GuestOffer price={price} open={!config.staticMode} />) : status === null ? (
           <div className="min-h-[280px]" aria-busy="true" />
         ) : subscribed || config.freeMode ? null : request?.status === 'pending' ? (
           // One payment at a time: no new request until this one is handled.
