@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Clapperboard, ImagePlus, Layers, MonitorPlay, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Clapperboard, ImagePlus, Layers, MonitorPlay, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { api } from '../../api.js';
 import { useAuth } from '../../AuthContext.jsx';
 import AdminLayout from '../../components/AdminLayout.jsx';
 import Select from '../../components/Select.jsx';
 import { ErrorList, Label, Modal, ModalButtons, field, useConfirm } from '../../components/AdminUI.jsx';
 import QualityFields from '../../components/QualityFields.jsx';
+import VideoUpload from '../../components/VideoUpload.jsx';
 import { emptyQualities, qualityFields } from '../../quality.js';
 import { ADULT } from '../../genres.js';
 import { Bone } from '../../components/Skeletons.jsx';
@@ -22,6 +23,7 @@ const emptyForm = {
   adult: false,
   year: '',
   embed_link: '',
+  uploaded: false,
   download_link: '',
   translator_id: '',
   trailer_url: '',
@@ -36,7 +38,7 @@ function youtubeId(url) {
 }
 
 // Add / edit form in a floating window.
-function MovieEditor({ open, form, setForm, preview, onFile, translators, errors, busy, onSubmit, onClose }) {
+function MovieEditor({ open, form, setForm, preview, onFile, translators, errors, busy, saved, onSubmit, onClose, upload }) {
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
   const trailer = youtubeId(form.trailer_url);
 
@@ -46,7 +48,7 @@ function MovieEditor({ open, form, setForm, preview, onFile, translators, errors
       onClose={onClose}
       title={form.id ? 'Edit movie' : 'Add movie'}
       onSubmit={onSubmit}
-      footer={<ModalButtons onCancel={onClose} busy={busy}>{form.id ? 'Save changes' : 'Add movie'}</ModalButtons>}
+      footer={<ModalButtons onCancel={onClose} busy={busy}>{saved ? 'Saved' : form.id ? 'Save changes' : 'Add movie'}</ModalButtons>}
     >
           <ErrorList errors={errors} />
 
@@ -125,11 +127,13 @@ function MovieEditor({ open, form, setForm, preview, onFile, translators, errors
             <textarea id="m-desc" rows={3} className={`${field} h-auto py-2.5 resize-y`} value={form.description} onChange={set('description')} />
           </div>
 
+          {open && <VideoUpload movieId={form.id} {...upload} />}
+
           <div className="grid sm:grid-cols-2 gap-4">
           <div>
-            <Label htmlFor="m-embed">Main video, MID (Google Drive link)</Label>
-            <input id="m-embed" required placeholder="Share link or /preview link" className={field} value={form.embed_link} onChange={set('embed_link')} />
-            <p className="mt-1 text-[12px] text-zinc-500">Any Drive share link works.</p>
+            <Label htmlFor="m-embed" optional>Or a Google Drive link, MID</Label>
+            <input id="m-embed" placeholder={form.uploaded ? 'Uploaded video in use' : 'Share link or /preview link'} className={field} value={form.embed_link} onChange={set('embed_link')} />
+            <p className="mt-1 text-[12px] text-zinc-500">{form.uploaded ? 'A link here replaces the uploaded video.' : 'Any Drive share link works.'}</p>
           </div>
 
           <div>
@@ -162,6 +166,8 @@ export default function AdminMovies() {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState('');
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [saved, setSaved] = useState(false); // shown for a moment when saving during an upload
   const [query, setQuery] = useState('');
   const [genre, setGenre] = useState('');
   const [onlyNoTrailer, setOnlyNoTrailer] = useState(false);
@@ -198,6 +204,7 @@ export default function AdminMovies() {
           adult: m.genre.includes(ADULT),
           year: m.year,
           embed_link: m.embed_link,
+          uploaded: m.uploaded,
           download_link: m.download_link,
           translator_id: m.translator?.id || '',
           trailer_url: m.trailer_url || '',
@@ -213,8 +220,16 @@ export default function AdminMovies() {
     }
   }, [params]);
 
+  // Closing the window would stop a file that is still being sent, so that asks first.
   function closeEditor() {
-    setParams({});
+    if (!uploading) return setParams({});
+    return askDelete({
+      title: 'Stop the upload?',
+      message: 'The video is not finished yet. You can choose the same file later to continue.',
+      confirmLabel: 'Stop the upload',
+      icon: X,
+      onConfirm: () => setParams({}),
+    });
   }
 
   function onFile(f) {
@@ -222,16 +237,44 @@ export default function AdminMovies() {
     if (f) setPreview(URL.createObjectURL(f));
   }
 
+  function save() {
+    const body = new FormData();
+    Object.entries(form).forEach(([k, v]) => body.append(k, v));
+    if (file) body.append('thumbnail', file);
+    return api('/api/admin/movies', { method: 'POST', body });
+  }
+
+  // A video belongs to a movie, so a new movie is saved before its upload starts.
+  async function prepareUpload() {
+    if (form.id) return { movie_id: form.id };
+    if (!document.getElementById('m-title').form.reportValidity()) return null;
+    setErrors([]);
+    try {
+      const { id } = await save();
+      setParams({ action: 'edit', id: String(id) }, { replace: true });
+      load().catch(() => {});
+      return { movie_id: id };
+    } catch (err) {
+      throw Object.assign(new Error(err.data?.errors?.join('. ') || err.message), { status: err.status });
+    }
+  }
+
+  // The links and sizes on the form are the old ones; what else was typed stays.
+  async function onVideoReady() {
+    const { movie: m } = await api(`/api/admin/movies/${form.id}`);
+    setForm((f) => (f.id === m.id ? { ...f, embed_link: m.embed_link, uploaded: m.uploaded, duration: f.duration || m.duration || '', ...qualityFields(m) } : f));
+  }
+
   async function onSubmit(e) {
     e.preventDefault();
     setErrors([]);
     setBusy(true);
-    const body = new FormData();
-    Object.entries(form).forEach(([k, v]) => body.append(k, v));
-    if (file) body.append('thumbnail', file);
     try {
-      await api('/api/admin/movies', { method: 'POST', body });
-      closeEditor();
+      await save();
+      if (uploading) {
+        setSaved(true);
+        setTimeout(() => setSaved(false), 2000);
+      } else setParams({});
       await load();
     } catch (err) {
       setErrors(err.data?.errors || [err.message]);
@@ -389,6 +432,8 @@ export default function AdminMovies() {
         translators={translators}
         errors={errors}
         busy={busy}
+        saved={saved}
+        upload={{ prepare: prepareUpload, onBusy: setUploading, onReady: () => onVideoReady().catch(() => {}) }}
         onSubmit={onSubmit}
         onClose={closeEditor}
       />

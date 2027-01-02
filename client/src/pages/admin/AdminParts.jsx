@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ExternalLink, Layers, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Layers, Pencil, Play, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../../api.js';
 import { useAuth } from '../../AuthContext.jsx';
 import AdminLayout from '../../components/AdminLayout.jsx';
 import { ErrorList, Label, Modal, ModalButtons, field, useConfirm } from '../../components/AdminUI.jsx';
 import QualityFields from '../../components/QualityFields.jsx';
+import VideoUpload from '../../components/VideoUpload.jsx';
 import { emptyQualities, qualityFields } from '../../quality.js';
 import { Bone } from '../../components/Skeletons.jsx';
 
-const emptyPart = { id: 0, label: '', embed_link: '', sort_order: 1, ...emptyQualities };
+const emptyPart = { id: 0, label: '', embed_link: '', uploaded: false, sort_order: 1, ...emptyQualities };
 
-function shortLink(url) {
+function shortLink({ embed_link: url, uploaded }) {
+  if (uploaded) return 'Uploaded video';
+  if (!url) return 'No video yet';
   try {
     const u = new URL(url);
     return `${u.hostname.replace(/^www\./, '')}${u.pathname.length > 1 ? u.pathname : ''}`;
@@ -29,6 +32,9 @@ export default function AdminParts() {
   const [parts, setParts] = useState(null);
   const [errors, setErrors] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [saved, setSaved] = useState(false); // shown for a moment when saving during an upload
+  const filled = useRef(''); // which part the form was filled for, so reloading the list keeps what was typed
   const [form, setForm] = useState(emptyPart);
   const [askDelete, deleteDialog] = useConfirm();
 
@@ -40,6 +46,7 @@ export default function AdminParts() {
     const res = await api(`/api/admin/parts/${movieId}`);
     setMovie(res.movie);
     setParts(res.parts);
+    return res.parts;
   }, [movieId]);
 
   useEffect(() => {
@@ -49,25 +56,65 @@ export default function AdminParts() {
   // Fill the form from the address (?action=new or ?action=edit&id=).
   useEffect(() => {
     if (!parts) return;
-    setErrors([]);
     const id = Number(params.get('id') || 0);
+    const wanted = editorOpen ? `${action}-${id}` : '';
+    if (filled.current === wanted) return;
+    setErrors([]);
     if (action === 'edit' && id) {
       const part = parts.find((p) => p.id === id);
-      if (part) setForm({ id: part.id, label: part.label, embed_link: part.embed_link, sort_order: part.sort_order, ...qualityFields(part) });
+      if (!part) return; // just added: the list is on its way
+      setForm({ id: part.id, label: part.label, embed_link: part.embed_link, uploaded: part.uploaded, sort_order: part.sort_order, ...qualityFields(part) });
     } else if (action === 'new') {
       setForm({ ...emptyPart, sort_order: nextOrder });
     }
-  }, [action, params, parts, nextOrder]);
+    filled.current = wanted;
+  }, [action, editorOpen, params, parts, nextOrder]);
 
-  const closeEditor = useCallback(() => setParams({}), [setParams]);
+  // Closing the window would stop a file that is still being sent, so that asks first.
+  function closeEditor() {
+    if (!uploading) return setParams({});
+    return askDelete({
+      title: 'Stop the upload?',
+      message: 'The video is not finished yet. You can choose the same file later to continue.',
+      confirmLabel: 'Stop the upload',
+      icon: X,
+      onConfirm: () => setParams({}),
+    });
+  }
+
+  const save = () => api('/api/admin/parts', { method: 'POST', body: { ...form, movie_id: Number(movieId) } });
+
+  // A video belongs to a part, so a new part is saved before its upload starts.
+  async function prepareUpload() {
+    if (form.id) return { movie_id: Number(movieId), part_id: form.id };
+    if (!document.getElementById('p-label').form.reportValidity()) return null;
+    setErrors([]);
+    try {
+      const { id } = await save();
+      setParams({ action: 'edit', id: String(id) }, { replace: true });
+      load().catch(() => {});
+      return { movie_id: Number(movieId), part_id: id };
+    } catch (err) {
+      throw Object.assign(new Error(err.data?.errors?.join('. ') || err.message), { status: err.status });
+    }
+  }
+
+  // The links and sizes on the form are the old ones; what else was typed stays.
+  async function onVideoReady() {
+    const part = (await load()).find((p) => p.id === form.id);
+    if (part) setForm((f) => (f.id === part.id ? { ...f, embed_link: part.embed_link, uploaded: part.uploaded, ...qualityFields(part) } : f));
+  }
 
   async function onSubmit(e) {
     e.preventDefault();
     setErrors([]);
     setBusy(true);
     try {
-      await api('/api/admin/parts', { method: 'POST', body: { ...form, movie_id: Number(movieId) } });
-      closeEditor();
+      await save();
+      if (uploading) {
+        setSaved(true);
+        setTimeout(() => setSaved(false), 2000);
+      } else setParams({});
       await load();
     } catch (err) {
       setErrors(err.data?.errors || [err.message]);
@@ -171,11 +218,11 @@ export default function AdminParts() {
                 </span>
                 <div className="min-w-0">
                   <p className="text-[15px] font-bold text-white truncate">{p.label}</p>
-                  <p className="md:hidden text-[12px] text-zinc-500 truncate">{shortLink(p.embed_link)}</p>
+                  <p className="md:hidden text-[12px] text-zinc-500 truncate">{shortLink(p)}</p>
                 </div>
-                <a href={p.embed_link} target="_blank" rel="noopener noreferrer" className="hidden md:flex items-center gap-2 min-w-0 text-[13px] text-zinc-400 hover:text-white transition-colors">
+                <a href={p.embed_link || `/movies/${movieId}/play?part_id=${p.id}`} target="_blank" rel="noopener noreferrer" className="hidden md:flex items-center gap-2 min-w-0 text-[13px] text-zinc-400 hover:text-white transition-colors">
                   <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{shortLink(p.embed_link)}</span>
+                  <span className="truncate">{shortLink(p)}</span>
                 </a>
                 <div className="flex items-center justify-end gap-1.5">
                   <a href={`/movies/${movieId}/play?part_id=${p.id}`} target="_blank" rel="noopener noreferrer" title="Play on site" aria-label={`Play ${p.label} on the site`} className="hidden sm:grid place-items-center w-9 h-9 rounded-xl border border-white/10 bg-white/[0.03] text-zinc-300 hover:border-white/30 hover:text-white transition-colors">
@@ -200,7 +247,7 @@ export default function AdminParts() {
         width="sm:max-w-[520px]"
         title={form.id ? 'Edit part' : 'Add part'}
         onSubmit={onSubmit}
-        footer={<ModalButtons onCancel={closeEditor} busy={busy}>{form.id ? 'Save changes' : 'Add part'}</ModalButtons>}
+        footer={<ModalButtons onCancel={closeEditor} busy={busy}>{saved ? 'Saved' : form.id ? 'Save changes' : 'Add part'}</ModalButtons>}
       >
         <ErrorList errors={errors} />
         <div className="grid grid-cols-[1fr_96px] gap-3">
@@ -227,9 +274,12 @@ export default function AdminParts() {
             ))}
           </div>
         )}
+        {editorOpen && (
+          <VideoUpload movieId={Number(movieId)} partId={form.id || null} key={movieId} prepare={prepareUpload} onBusy={setUploading} onReady={() => onVideoReady().catch(() => {})} />
+        )}
         <div>
-          <Label htmlFor="p-link">Main video, MID (Google Drive link)</Label>
-          <input id="p-link" required placeholder="Share link or /preview link" className={field} value={form.embed_link} onChange={(e) => setForm({ ...form, embed_link: e.target.value })} />
+          <Label htmlFor="p-link" optional>Or a Google Drive link, MID</Label>
+          <input id="p-link" placeholder={form.uploaded ? 'Uploaded video in use' : 'Share link or /preview link'} className={field} value={form.embed_link} onChange={(e) => setForm({ ...form, embed_link: e.target.value })} />
           <p className="mt-1 text-[12px] text-zinc-500">Any Drive share link works. Parts play in order, lowest number first.</p>
         </div>
         <QualityFields form={form} setForm={setForm} />

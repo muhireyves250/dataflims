@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Lock, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { QUALITIES, sizeLabel } from '../quality.js';
+import { saveWatched, watchedTime } from '../watched.js';
 
 const clock = (s) => {
   const t = Number.isFinite(s) ? Math.floor(s) : 0;
@@ -11,6 +12,8 @@ const clock = (s) => {
 const glass = 'border border-white/25 bg-zinc-950/60 backdrop-blur-md text-white';
 const skip = 'relative grid place-items-center w-12 h-12 sm:w-14 sm:h-14 rounded-full text-white hover:bg-white/15 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white [&>span]:absolute [&>span]:text-[9px] sm:[&>span]:text-[11px] [&>span]:font-bold';
 const round = 'grid place-items-center w-9 h-9 sm:w-[46px] sm:h-[46px] rounded-full hover:bg-white/15 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white';
+
+const choice = 'inline-flex items-center justify-center gap-2.5 h-12 sm:h-14 px-6 sm:px-8 rounded-xl text-[15px] sm:text-[17px] font-semibold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 
 // HD, MID and LOW on top of the video, with their sizes. HD opens Go VIP for everyone who isn't a member.
 function QualityPill({ vip, available, sizes, value, onChange, onLocked, onMissing }) {
@@ -46,10 +49,11 @@ function QualityPill({ vip, available, sizes, value, onChange, onLocked, onMissi
 // On an upright phone they sit around the video instead, always in reach and never covering it.
 // Direct video files get all the controls; a Google Drive video keeps Google's own
 // play button and time line, so only Back, quality and full screen are laid over it.
-export default function Player({ title, parts = [], poster, backTo, video, embed, loading, videoKey, vip, available, sizes, quality, onQuality, onPrefer, onLocked, onEnded }) {
+export default function Player({ title, parts = [], poster, backTo, video, embed, attempt = 0, onBroken, loading, videoKey, vip, available, sizes, quality, onQuality, onPrefer, onLocked, onEnded }) {
   const box = useRef(null);
   const media = useRef(null);
   const resume = useRef({ key: '', time: 0, paused: false }); // where to carry on after a quality change
+  const savedAt = useRef(0); // when the place in the movie was last written down
   const hideTimer = useRef(0);
   const [notice, setNotice] = useState('');
   useEffect(() => {
@@ -69,11 +73,13 @@ export default function Player({ title, parts = [], poster, backTo, video, embed
   const [muted, setMuted] = useState(false);
   const [full, setFull] = useState(false);
   const [awake, setAwake] = useState(true);
+  const [stoppedAt, setStoppedAt] = useState(0); // above 0 while asking to continue or start over
 
   const current = parts.find((p) => p.on);
   const empty = !loading && !video && (!embed || embed === 'about:blank');
   const isFile = !embed || empty; // the time line also shows while there is nothing to play yet
-  const broken = Boolean(video) && failed === video;
+  const playingNow = `${attempt} ${video}`; // a new attempt loads the video afresh, at the same place
+  const broken = Boolean(video) && failed === playingNow;
   const message = empty ? 'This movie’s video is coming soon' : broken ? 'This video can’t play right now' : '';
   const canFull = document.fullscreenEnabled || Boolean(video); // an iPhone can enlarge a video file, not a Drive player
   const shown = awake || (isFile && !playing);
@@ -99,9 +105,15 @@ export default function Player({ title, parts = [], poster, backTo, video, embed
   const seek = useCallback((to) => {
     const v = media.current;
     if (!v || !Number.isFinite(v.duration)) return;
+    setStoppedAt(0);
     v.currentTime = Math.min(Math.max(to, 0), v.duration);
     setTime(v.currentTime);
   }, []);
+
+  function startOver() {
+    seek(0);
+    media.current?.play().catch(() => {});
+  }
 
   const toggleFull = useCallback(() => {
     if (document.fullscreenElement) document.exitFullscreen();
@@ -145,6 +157,7 @@ export default function Player({ title, parts = [], poster, backTo, video, embed
   // A mouse click plays or pauses. On a phone, one tap shows or hides the controls, and two taps
   // on the left or right of the video skip 10 seconds; each further tap skips 10 more.
   function onSurface(e) {
+    if (stoppedAt) return; // the question is waiting for an answer
     if (e.nativeEvent.pointerType !== 'touch') {
       toggle();
       return;
@@ -195,18 +208,24 @@ export default function Player({ title, parts = [], poster, backTo, video, embed
 
       {video && !loading && (
         <video
-          key={video}
+          key={playingNow}
           ref={media}
           src={video}
           muted={muted}
           playsInline
           className="absolute inset-0 w-full h-full"
-          onLoadStart={() => { setWaiting(true); setPlaying(false); if (resume.current.key !== videoKey) { setTime(0); setLength(0); } }}
+          onLoadStart={() => { setWaiting(true); setPlaying(false); if (resume.current.key !== videoKey) { setTime(0); setLength(0); setStoppedAt(0); } }}
           onLoadedMetadata={(e) => {
             const v = e.currentTarget;
             setLength(v.duration);
             const same = resume.current.key === videoKey;
             if (same) v.currentTime = resume.current.time;
+            const left = same ? 0 : watchedTime(videoKey);
+            if (left > 0 && left < v.duration) {
+              v.currentTime = left; // shows the picture where they stopped
+              setStoppedAt(left);
+              return;
+            }
             if (!same || !resume.current.paused) v.play().catch(() => setWaiting(false));
           }}
           onDurationChange={(e) => setLength(e.currentTarget.duration)}
@@ -214,14 +233,22 @@ export default function Player({ title, parts = [], poster, backTo, video, embed
             const v = e.currentTarget;
             setTime(v.currentTime);
             resume.current = { key: videoKey, time: v.currentTime, paused: v.paused };
+            if (!v.paused && Date.now() - savedAt.current > 3000) {
+              savedAt.current = Date.now();
+              saveWatched(videoKey, v.currentTime, v.duration);
+            }
           }}
-          onPlay={() => { setPlaying(true); resume.current.paused = false; wake(); }}
-          onPause={() => { setPlaying(false); resume.current.paused = true; }}
+          onPlay={() => { setStoppedAt(0); setPlaying(true); resume.current.paused = false; wake(); }}
+          onPause={(e) => { setPlaying(false); resume.current.paused = true; saveWatched(videoKey, e.currentTarget.currentTime, e.currentTarget.duration); }}
           onWaiting={() => setWaiting(true)}
           onPlaying={() => setWaiting(false)}
           onCanPlay={() => setWaiting(false)}
           onEnded={onEnded}
-          onError={() => { setFailed(video); setPlaying(false); }}
+          onError={() => {
+            setPlaying(false);
+            if (onBroken?.()) setWaiting(true);
+            else setFailed(playingNow);
+          }}
         />
       )}
       {!video && !empty && !loading && (
@@ -244,6 +271,18 @@ export default function Player({ title, parts = [], poster, backTo, video, embed
           <p role="status" className={`rounded-full px-5 py-2.5 text-[13px] sm:text-[16px] font-semibold ${glass}`}>{message}</p>
         ) : loading || (video && waiting) ? (
           <span role="status" aria-label="Loading the video" className="w-10 h-10 sm:w-12 sm:h-12 rounded-full border-[3px] border-white/25 border-t-brand-light animate-spin" />
+        ) : stoppedAt > 0 ? (
+          <div role="group" aria-label="You stopped watching here" className="pointer-events-auto grid gap-2.5 sm:gap-3 w-max max-w-[92%]">
+            <button type="button" onClick={toggle} className={`${choice} border border-transparent bg-brand hover:bg-brand-dark`}>
+              <Play className="w-[18px] h-[18px] shrink-0 fill-current" aria-hidden="true" />
+              Continue watching
+              <span className="font-medium tabular-nums">{clock(stoppedAt)}</span>
+            </button>
+            <button type="button" onClick={startOver} className={`${choice} ${glass} hover:bg-zinc-800/80`}>
+              <RotateCcw className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+              Start over
+            </button>
+          </div>
         ) : video ? (
           <div className={`flex items-center gap-6 sm:gap-10 portrait:gap-8 ${shown ? '[&>*]:pointer-events-auto' : ''} ${fade}`}>
             <button type="button" onClick={() => seek(time - 10)} aria-label="Back 10 seconds" className={skip}><RotateCcw className="w-8 h-8 sm:w-10 sm:h-10" strokeWidth={1.6} aria-hidden="true" /><span aria-hidden="true">10</span></button>

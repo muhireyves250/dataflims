@@ -4,12 +4,13 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k \"node --watch server/index.js\" \"npm --prefix client run dev\"",
+    "dev": "concurrently -k \"node --watch server/index.js\" \"npm --prefix client run dev\" \"npm run videos\"",
     "dev:server": "node --watch server/index.js",
     "dev:client": "npm --prefix client run dev",
     "install:all": "npm install && npm --prefix client install",
     "build": "npm --prefix client run build",
     "start": "node server/index.js",
+    "videos": "node server/converter.js",
     "export:movies": "node server/export-movies.js",
     "import:mysql": "node server/import-mysql.js",
     "import:json": "node server/import-json.js",
@@ -19,6 +20,7 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "aws4fetch": "^1.0.20",
     "bcryptjs": "^3.0.2",
     "cookie-session": "^2.1.1",
     "cors": "^2.8.5",
@@ -28,7 +30,8 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^9.1.2",
+    "ffmpeg-static": "^5.3.0"
   },
   "engines": {
     "node": ">=22.12.0"

@@ -171,7 +171,7 @@ export default function Hero({ movies, current, setCurrent }) {
         })}
       </div>
 
-      <div key={active.id} className={`hero-copy ${moved ? 'is-change' : ''} mt-6 lg:mt-0 flex flex-col items-center text-center lg:items-start lg:text-left lg:col-start-1 lg:row-start-1 lg:row-span-2`}>
+      <div key={active.id} className={`hero-copy ${moved ? 'is-change' : ''} mt-4 lg:mt-0 flex flex-col items-center text-center lg:items-start lg:text-left lg:col-start-1 lg:row-start-1 lg:row-span-2`}>
         <p className="h-6 text-[15px] lg:text-[17px] font-medium text-zinc-200">{active.year}</p>
         <h1 className="mt-0.5 max-w-[24ch] lg:max-w-[18ch] text-[32px] sm:text-[38px] lg:text-[52px] xl:text-[66px] leading-[1.1] lg:leading-[1.04] font-semibold text-white text-balance line-clamp-2 [overflow-wrap:anywhere]">
           <Link to={`/movies/${active.id}`} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"><BreakableTitle title={active.title} /></Link>
@@ -179,7 +179,7 @@ export default function Hero({ movies, current, setCurrent }) {
         {active.description && (
           <p className="hidden lg:block mt-3 max-w-[56ch] text-[17px] leading-relaxed text-zinc-200 line-clamp-3">{active.description}</p>
         )}
-        <div className="mt-4 flex flex-wrap justify-center lg:justify-start gap-1.5 lg:gap-2">
+        <div className="mt-3 lg:mt-4 flex flex-wrap justify-center lg:justify-start gap-1.5 lg:gap-2">
           {active.genre && (
             <Link to={`/?genre=${encodeURIComponent(active.genre)}`} className={`${pill} text-white hover:bg-white/[0.16] transition-colors`}>{active.genre}</Link>
           )}
@@ -197,19 +197,19 @@ export default function Hero({ movies, current, setCurrent }) {
             </Link>
           )}
         </div>
-        {/* On phones the poster itself is the play button. */}
-        <div className="hidden lg:flex mt-6 items-center gap-3">
+        {/* Phones: two equal buttons side by side. Computers also get the heart. */}
+        <div className="mt-4 lg:mt-6 max-lg:w-full max-lg:max-w-[360px] max-lg:grid max-lg:grid-cols-2 lg:flex items-center gap-3">
           <Link to={`/movies/${active.id}/play`} className={`${action} bg-brand hover:bg-brand-dark`}>
             <Play className="w-[18px] h-[18px] fill-current" aria-hidden="true" />
-            Play movie
+            <span>Play<span className="max-lg:hidden"> movie</span></span>
           </Link>
           <Link to={`/movies/${active.id}`} className={`${action} border border-white/30 bg-ink/60 hover:border-white/60`}>Details</Link>
-          <SaveButton movie={active} />
+          <span className="hidden lg:contents"><SaveButton movie={active} /></span>
         </div>
       </div>
 
       {count > 1 && (
-        <ol className="mt-4 lg:mt-5 lg:col-start-2 lg:row-start-2 flex items-center justify-center">
+        <ol className="mt-2 lg:mt-5 lg:col-start-2 lg:row-start-2 flex items-center justify-center">
           {movies.map((m, i) => (
             <li key={m.id}>
               <button

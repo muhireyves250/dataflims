@@ -211,7 +211,7 @@ function Episodes({ movie, parts, subscribed }) {
   const title = isSeries(parts) ? 'Episodes' : 'Parts';
   const side = 'grid place-items-center w-12 self-stretch border-l border-white/[0.16] text-zinc-200 hover:bg-white/15 hover:text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white';
   return (
-    <section className="mt-7 lg:max-w-[min(720px,52vw)]">
+    <section id="parts" className="mt-7 scroll-mt-24 lg:max-w-[min(720px,52vw)]">
       <h2 className="text-[18px] font-semibold text-white">{title} <span className="ml-1 font-normal text-zinc-300">{parts.length}</span></h2>
       {/* A long series scrolls inside its own box on computers, so the details below stay close. */}
       <ul className="mt-3 grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-3 gap-2.5 lg:max-h-[252px] lg:overflow-y-auto [scrollbar-width:thin]">
@@ -266,10 +266,11 @@ function Stage({ movie, parts, qualities, subscribed, onBack }) {
   }
 
   let download;
-  if (parts.length > 0 && !movie.has_folder) {
-    download = null; // each episode has its own
-  } else if (!movie.has_download) {
-    download = <button type="button" disabled title="This one has no download yet" className={`${action} border border-dashed border-white/25 bg-zinc-950/60 !text-zinc-400 cursor-not-allowed`}><Download className={icon} aria-hidden="true" />Download</button>;
+  if (parts.some((p) => p.has_download) && !movie.has_folder) {
+    // Each episode has its own download. On a phone this button, beside Play, goes down to them.
+    download = <button type="button" onClick={() => document.getElementById('parts')?.scrollIntoView({ behavior: 'smooth' })} className={`${action} ${glass} sm:hidden`}><Download className={icon} aria-hidden="true" />Download</button>;
+  } else if (!movie.has_download || (parts.length > 0 && !movie.has_folder)) {
+    download = <button type="button" disabled title="This one has no download yet" className={`${action} ${parts.length > 0 ? 'sm:hidden' : ''} border border-dashed border-white/25 bg-zinc-950/60 !text-zinc-400 cursor-not-allowed`}><Download className={icon} aria-hidden="true" />Download</button>;
   } else if (subscribed) {
     download = <a href={`/api/movies/${movie.id}/download`} referrerPolicy="no-referrer" className={`${action} ${glass}`}><Download className={icon} aria-hidden="true" />{parts.length > 0 ? 'Download all' : 'Download'}</a>;
   } else {
@@ -309,11 +310,12 @@ function Stage({ movie, parts, qualities, subscribed, onBack }) {
 
         {movie.description && <p className="mt-4 lg:mt-5 max-w-[62ch] lg:max-w-[min(62ch,46vw)] text-[16px] lg:text-[17px] leading-relaxed text-zinc-200 whitespace-pre-line">{movie.description}</p>}
 
-        <div className="mt-6 lg:mt-7 flex flex-wrap gap-2.5 lg:gap-3">
-          <Link to={`/movies/${movie.id}/play`} className={`${action} max-sm:w-full lg:!px-10 bg-brand hover:bg-brand-dark`}><Play className={`${icon} fill-current`} aria-hidden="true" />Play</Link>
-          <button type="button" aria-pressed={saved} onClick={() => toggleSaved(movie)} className={`${action} ${glass}`}>{saved ? <Check className={icon} aria-hidden="true" /> : <Plus className={icon} aria-hidden="true" />}{saved ? 'Saved' : 'Watch later'}</button>
+        {/* Phones: two buttons a row, Play and Download first. */}
+        <div className="mt-6 lg:mt-7 grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 lg:gap-3 max-sm:[&>*]:px-2">
+          <Link to={`/movies/${movie.id}/play`} className={`${action} lg:!px-10 bg-brand hover:bg-brand-dark`}><Play className={`${icon} fill-current`} aria-hidden="true" />Play</Link>
+          <button type="button" aria-pressed={saved} onClick={() => toggleSaved(movie)} className={`${action} ${glass} max-sm:order-1`}>{saved ? <Check className={icon} aria-hidden="true" /> : <Plus className={icon} aria-hidden="true" />}{saved ? 'Saved' : 'Watch later'}</button>
           {download}
-          <button type="button" onClick={share} className={`${action} ${glass}`}>{copied ? <Check className={icon} aria-hidden="true" /> : <Share2 className={icon} aria-hidden="true" />}<span aria-live="polite">{copied ? 'Link copied' : 'Share'}</span></button>
+          <button type="button" onClick={share} className={`${action} ${glass} max-sm:order-2`}>{copied ? <Check className={icon} aria-hidden="true" /> : <Share2 className={icon} aria-hidden="true" />}<span aria-live="polite">{copied ? 'Link copied' : 'Share'}</span></button>
         </div>
 
         {parts.length > 0 && <Episodes movie={movie} parts={parts} subscribed={subscribed} />}

@@ -102,7 +102,7 @@ html:has(.auth-backdrop) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .auth-backdrop { animation: none; } }
 
 /* Poster fan: side posters tuck behind the big one and lean outward, like a hand of cards. */
-.fan { --pw: min(52vw, 262px); width: var(--pw); aspect-ratio: 0.674; }
+.fan { --pw: min(42vw, 220px); width: var(--pw); aspect-ratio: 0.674; }
 /* Computers: sized to its half of the screen, and smaller on short laptop screens so all of it stays in view. */
 @media (min-width: 1024px) { .fan { --pw: clamp(205px, min(19.5vw, 41vh), 345px); } }
 .fan-card {

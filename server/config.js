@@ -17,6 +17,7 @@ export const config = {
   production: process.env.NODE_ENV === 'production' || Boolean(process.env.RAILWAY_ENVIRONMENT_NAME || process.env.RAILWAY_ENVIRONMENT),
   port: Number(process.env.PORT || 4000),
   appName: 'Dataflims',
+  rootDir,
   sessionSecret: process.env.SESSION_SECRET || randomBytes(32).toString('hex'),
   subscriptionPriceMonthly: 3000,
   subscriptionPriceWeekly: 1000,
@@ -62,6 +63,15 @@ export const config = {
   },
   // Optional: lets the server find a movie's trailer on YouTube automatically.
   youtubeApiKey: process.env.YOUTUBE_API_KEY || '',
+  // Cloudflare R2, where uploaded videos are kept (see server/r2.js).
+  r2: {
+    accountId: process.env.R2_ACCOUNT_ID || '',
+    accessKeyId: process.env.R2_ACCESS_KEY_ID || '',
+    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || '',
+    bucket: process.env.R2_BUCKET || '',
+    // Only for a bucket with its own address, such as one in the EU jurisdiction.
+    endpoint: (process.env.R2_ENDPOINT || '').replace(/\/+$/, ''),
+  },
   google: {
     clientId: process.env.GOOGLE_CLIENT_ID || '',
     clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',

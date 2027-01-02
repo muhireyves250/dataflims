@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { isStored } from './r2.js';
 
 export function e(value) {
   return String(value ?? '');
@@ -94,7 +95,7 @@ export function publicMovie(movie) {
     rating: movie.rating || null,
     thumbnail: thumbnailUrl(movie.thumbnail),
     // The link itself stays on the server; /api/movies/:id/download checks access and redirects.
-    has_download: Boolean(downloadUrl(movie.download_link) || downloadUrl(movie.embed_link)),
+    has_download: canDownload(movie.download_link) || canDownload(movie.embed_link),
     // A Drive folder holding every part of the movie.
     has_folder: /drive\.google\.com\/drive\/folders\//.test(movie.download_link || ''),
     trailer_id: youtubeId(movie.trailer_url),
@@ -134,6 +135,9 @@ export function downloadUrl(url) {
   if (/drive\.google\.com\/drive\/folders\//.test(value)) return value;
   return /^https?:\/\//.test(value) && !/(drive|docs)\.google\.com/.test(value) ? value : '';
 }
+
+// An uploaded video can be downloaded too; its link is signed at that moment.
+export const canDownload = (link) => isStored(link) || Boolean(downloadUrl(link));
 
 export function getDriveDirectLink(url) {
   const value = String(url ?? '').trim();
@@ -211,9 +215,12 @@ export function readQualityLinks(body) {
   return { links };
 }
 
+// Uploaded videos have no address to show or edit, and about:blank means "no video yet": both are an empty field.
+export const linkField = (link) => (isStored(link) || link === 'about:blank' ? '' : link || '');
+
 // The same values as form fields again, for the admin editor.
 export const qualityFormFields = (links) => Object.fromEntries([
-  ...EXTRA.map((q) => [`link_${q}`, links?.[q] || '']),
+  ...EXTRA.map((q) => [`link_${q}`, linkField(links?.[q])]),
   ...QUALITIES.map((q) => [`mb_${q}`, links?.[`mb_${q}`] || '']),
 ]);
 
@@ -228,3 +235,18 @@ export const isVideoLink = (url) => /^https?:\/\/[^\s/]+\.[^\s/]+/i.test(normali
 
 // For the admin forms: what is wrong with a main video link, if anything. about:blank means "no video yet".
 export const videoLinkError = (url) => (url === 'about:blank' || isVideoLink(url) ? '' : 'The video link is not a real link. Paste the full address, starting with https://');
+
+// Reads every video link of an admin form. current: the saved row, when editing.
+// Uploaded videos show as empty fields, so an empty field keeps them; pasting a new main link replaces them all.
+export function readVideoLinks(body, current) {
+  const typed = sanitizeString(body.embed_link, 1000);
+  const linkError = typed && videoLinkError(typed);
+  if (linkError) return { error: linkError };
+  const { links, error } = readQualityLinks(body);
+  if (error) return { error };
+  const keep = !typed && isStored(current?.embed_link);
+  if (keep) {
+    for (const q of EXTRA) if (!links[q] && isStored(current.quality_links?.[q])) links[q] = current.quality_links[q];
+  }
+  return { embed_link: keep ? current.embed_link : typed || 'about:blank', links };
+}

@@ -7,8 +7,10 @@ import cookieSession from 'cookie-session';
 import multer from 'multer';
 import { config } from './config.js';
 import { passwordResetEmail, sendEmail } from './email.js';
-import { db, initDb, upsertRows, syncIdCounters, currentUser, currentAdmin, recordPlay, isLockedOut, recordFailure, clearFailures, getMeta, setMeta } from './db.js';
+import { db, initDb, loadStaticMovies, upsertRows, syncIdCounters, currentUser, currentAdmin, recordPlay, isLockedOut, recordFailure, clearFailures, getMeta, setMeta } from './db.js';
 import { importFromMysql } from './import-mysql.js';
+import { deleteStored, fileUrl, isStored, videoLinks, viewUrl } from './r2.js';
+import { videoRoutes, videosToDelete } from './videos.js';
 import { renderPage, robotsTxt, sitemapXml } from './seo.js';
 import {
   sanitizeString,
@@ -28,11 +30,12 @@ import {
   youtubeId,
   QUALITIES,
   videoQualities,
-  readQualityLinks,
+  readVideoLinks,
+  canDownload,
+  linkField,
   qualityFormFields,
   isVideoFile,
   isVideoLink,
-  videoLinkError,
 } from './helpers.js';
 
 // Postgres error code for "that value already exists".
@@ -523,7 +526,7 @@ app.get('/api/movies/:id', async (req, res) => {
   // Links never leave the server: parts only say whether they can be downloaded.
   const rows = await db.all('SELECT id, label, embed_link, quality_links FROM movie_parts WHERE movie_id = ? ORDER BY sort_order ASC, id ASC', movie.id);
   const sources = rows.length ? rows : [movie]; // what actually plays
-  const parts = rows.map((p) => ({ id: p.id, label: p.label, has_download: Boolean(downloadUrl(p.embed_link)) }));
+  const parts = rows.map((p) => ({ id: p.id, label: p.label, has_download: canDownload(p.embed_link) }));
   res.json({
     success: true,
     movie: publicMovie(movie),
@@ -622,9 +625,10 @@ app.get('/api/movies/:id/play', async (req, res) => {
   const asked = req.query.quality;
   const quality = qualities.includes(asked) && (asked !== 'hd' || subscribed) ? asked : 'mid';
   const saved = quality === 'mid' ? source.embed_link : links[quality];
-  const link = isVideoLink(saved) ? saved : ''; // no usable link: the player says the video is coming soon
+  const opened = isStored(saved) ? await viewUrl(saved) : saved;
+  const link = isVideoLink(opened) ? opened : ''; // no usable link: the player says the video is coming soon
   const file = isVideoFile(link);
-  const parts = allParts.map((p) => ({ id: p.id, label: p.label, has_download: Boolean(downloadUrl(p.embed_link)) }));
+  const parts = allParts.map((p) => ({ id: p.id, label: p.label, has_download: canDownload(p.embed_link) }));
   res.set('Cache-Control', 'no-store');
   res.json({
     success: true,
@@ -644,13 +648,14 @@ app.get('/api/movies/:id/play', async (req, res) => {
 // Downloads go through here so the link is only handed out to viewers who may download.
 // It is opened as a normal link, so it answers with redirects rather than JSON.
 app.get('/api/movies/:id/download', async (req, res) => {
-  const movie = await db.get('SELECT id, embed_link, download_link FROM movies WHERE id = ?', Number(req.params.id));
+  const movie = await db.get('SELECT id, title, embed_link, download_link FROM movies WHERE id = ?', Number(req.params.id));
   if (!movie) return res.redirect('/');
   const user = await currentUser(req);
   if (!await hasAccess(user)) return res.redirect(user ? '/subscribe?reason=download' : '/login?reason=login_required');
   const partId = Number(req.query.part_id || 0);
-  const part = partId ? await db.get('SELECT id, embed_link FROM movie_parts WHERE id = ? AND movie_id = ?', partId, movie.id) : null;
-  const link = part ? downloadUrl(part.embed_link) : downloadUrl(movie.download_link) || downloadUrl(movie.embed_link);
+  const part = partId ? await db.get('SELECT id, label, embed_link FROM movie_parts WHERE id = ? AND movie_id = ?', partId, movie.id) : null;
+  const open = (saved, name) => (isStored(saved) ? fileUrl(saved, name) : downloadUrl(saved));
+  const link = part ? await open(part.embed_link, `${movie.title} - ${part.label}`) : downloadUrl(movie.download_link) || await open(movie.embed_link, movie.title);
   if (!link) return res.redirect(`/movies/${movie.id}`);
   await db.run('INSERT INTO downloads (movie_id, part_id, user_id) VALUES (?, ?, ?)', movie.id, part?.id ?? null, user?.id ?? null);
   // Google answers with a web page instead of the file when it sees the visitor came from another site.
@@ -824,13 +829,13 @@ app.get('/api/admin/badges', requireAdmin, async (req, res) => {
 
 app.get('/api/admin/movies', requireAdmin, async (_req, res) => {
   const movies = await db.all('SELECT * FROM movie_view ORDER BY id DESC');
-  res.json({ movies: movies.map((m) => ({ ...publicMovie(m), embed_link: m.embed_link, download_link: m.download_link || '', thumbnail_raw: m.thumbnail })) });
+  res.json({ movies: movies.map((m) => ({ ...publicMovie(m), embed_link: linkField(m.embed_link), uploaded: isStored(m.embed_link), download_link: m.download_link || '', thumbnail_raw: m.thumbnail })) });
 });
 
 app.get('/api/admin/movies/:id', requireAdmin, async (req, res) => {
   const movie = await db.get('SELECT * FROM movie_view WHERE id = ?', Number(req.params.id));
   if (!movie) return res.status(404).json({ success: false, message: 'Movie not found' });
-  res.json({ movie: { ...publicMovie(movie), genre: movie.genre || '', embed_link: movie.embed_link, download_link: movie.download_link || '', thumbnail_raw: movie.thumbnail, trailer_url: movie.trailer_url || '', ...qualityFormFields(movie.quality_links) } });
+  res.json({ movie: { ...publicMovie(movie), genre: movie.genre || '', embed_link: linkField(movie.embed_link), uploaded: isStored(movie.embed_link), download_link: movie.download_link || '', thumbnail_raw: movie.thumbnail, trailer_url: movie.trailer_url || '', ...qualityFormFields(movie.quality_links) } });
 });
 
 app.post('/api/admin/movies', requireAdmin, upload.single('thumbnail'), async (req, res) => {
@@ -843,7 +848,6 @@ app.post('/api/admin/movies', requireAdmin, upload.single('thumbnail'), async (r
   genre = genre.replaceAll(ADULT, '').trim();
   if (genre && req.body.adult === 'true') genre += ` ${ADULT}`;
   const year = Number(req.body.year || 0);
-  const embed_link = sanitizeString(req.body.embed_link, 1000);
   const download_link = sanitizeString(req.body.download_link, 1000);
   const translator_id = Number(req.body.translator_id || 0) || null; // Optional: imported movies have none yet.
   const trailer_url = sanitizeString(req.body.trailer_url, 500);
@@ -858,15 +862,15 @@ app.post('/api/admin/movies', requireAdmin, upload.single('thumbnail'), async (r
   if (rating !== null && !(rating > 0 && rating <= 10)) {
     return res.status(400).json({ success: false, errors: ['The rating must be between 0 and 10'] });
   }
-  if (!title || !genre || !year || !embed_link) {
-    return res.status(400).json({ success: false, errors: ['Title, Genre, Year and Embed Link are required'] });
+  if (!title || !genre || !year) {
+    return res.status(400).json({ success: false, errors: ['Title, Genre and Year are required'] });
   }
   if (translator_id && !await db.get('SELECT id FROM translators WHERE id = ?', translator_id)) {
     return res.status(400).json({ success: false, errors: ['Choose a translator from the list'] });
   }
-  const linkError = videoLinkError(embed_link);
-  if (linkError) return res.status(400).json({ success: false, errors: [linkError] });
-  const { links, error } = readQualityLinks(req.body);
+  const current = id > 0 ? await db.get('SELECT embed_link, quality_links FROM movies WHERE id = ?', id) : null;
+  if (id > 0 && !current) return res.status(404).json({ success: false, errors: ['This movie was deleted'] });
+  const { embed_link, links, error } = readVideoLinks(req.body, current);
   if (error) return res.status(400).json({ success: false, errors: [error] });
   const quality_links = JSON.stringify(links);
   const thumb = req.file ? await storeUpload(req.file) : null;
@@ -876,10 +880,12 @@ app.post('/api/admin/movies', requireAdmin, upload.single('thumbnail'), async (r
     } else {
       await db.run('UPDATE movies SET title=?, description=?, genre=?, year=?, embed_link=?, download_link=?, translator_id=?, trailer_url=?, duration=?, rating=?, quality_links=? WHERE id=?', title, description, genre, year, embed_link, download_link, translator_id, trailer_url, duration, rating, quality_links, id);
     }
+    await deleteStored(videoLinks(current).filter((link) => !videoLinks({ embed_link, quality_links: links }).includes(link)));
+    res.json({ success: true, id });
   } else {
-    await db.run('INSERT INTO movies (title, description, genre, year, thumbnail, embed_link, download_link, translator_id, trailer_url, duration, rating, quality_links) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', title, description, genre, year, thumb, embed_link, download_link, translator_id, trailer_url, duration, rating, quality_links);
+    const movie = await db.get('INSERT INTO movies (title, description, genre, year, thumbnail, embed_link, download_link, translator_id, trailer_url, duration, rating, quality_links) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id', title, description, genre, year, thumb, embed_link, download_link, translator_id, trailer_url, duration, rating, quality_links);
+    res.json({ success: true, id: movie.id });
   }
-  res.json({ success: true });
 });
 
 app.get('/api/admin/translators', requireAdmin, async (_req, res) => {
@@ -928,7 +934,10 @@ app.delete('/api/admin/translators/:id', requireAdmin, async (req, res) => {
 
 app.delete('/api/admin/movies/:id', requireAdmin, async (req, res) => {
   // Its parts, comments and download records go with it (ON DELETE CASCADE).
-  await db.run('DELETE FROM movies WHERE id = ?', Number(req.params.id));
+  const id = Number(req.params.id);
+  const deleteVideos = await videosToDelete(id);
+  await db.run('DELETE FROM movies WHERE id = ?', id);
+  await deleteVideos();
   res.json({ success: true });
 });
 
@@ -936,36 +945,42 @@ app.get('/api/admin/parts/:movieId', requireAdmin, async (req, res) => {
   const movie = await db.get('SELECT id, title, year, genre, thumbnail FROM movies WHERE id = ?', Number(req.params.movieId));
   if (!movie) return res.status(404).json({ success: false, message: 'Movie not found' });
   const parts = await db.all('SELECT * FROM movie_parts WHERE movie_id = ? ORDER BY sort_order ASC, id ASC', movie.id);
-  res.json({ movie: { ...movie, thumbnail: thumbnailUrl(movie.thumbnail) }, parts: parts.map(({ quality_links, ...p }) => ({ ...p, ...qualityFormFields(quality_links) })) });
+  res.json({ movie: { ...movie, thumbnail: thumbnailUrl(movie.thumbnail) }, parts: parts.map(({ quality_links, ...p }) => ({ ...p, embed_link: linkField(p.embed_link), uploaded: isStored(p.embed_link), ...qualityFormFields(quality_links) })) });
 });
 
 app.post('/api/admin/parts', requireAdmin, async (req, res) => {
   const movie_id = Number(req.body.movie_id || 0);
   const id = Number(req.body.id || 0);
   const label = sanitizeString(req.body.label, 120);
-  const embed_link = sanitizeString(req.body.embed_link, 1000);
   const sort_order = Number(req.body.sort_order || 1);
-  if (!movie_id || !label || !embed_link) {
-    return res.status(400).json({ success: false, errors: ['Label and embed link are required'] });
+  if (!movie_id || !label) {
+    return res.status(400).json({ success: false, errors: ['The name of the part is required'] });
   }
-  const linkError = videoLinkError(embed_link);
-  if (linkError) return res.status(400).json({ success: false, errors: [linkError] });
-  const { links, error } = readQualityLinks(req.body);
+  const current = id > 0 ? await db.get('SELECT embed_link, quality_links FROM movie_parts WHERE id = ? AND movie_id = ?', id, movie_id) : null;
+  if (id > 0 && !current) return res.status(404).json({ success: false, errors: ['This part was deleted'] });
+  const { embed_link, links, error } = readVideoLinks(req.body, current);
   if (error) return res.status(400).json({ success: false, errors: [error] });
   const quality_links = JSON.stringify(links);
   if (id > 0) {
     await db.run('UPDATE movie_parts SET label=?, embed_link=?, sort_order=?, quality_links=? WHERE id=? AND movie_id=?', label, embed_link, sort_order, quality_links, id, movie_id);
+    await deleteStored(videoLinks(current).filter((link) => !videoLinks({ embed_link, quality_links: links }).includes(link)));
+    res.json({ success: true, id });
   } else {
-    await db.run('INSERT INTO movie_parts (movie_id, label, embed_link, sort_order, quality_links) VALUES (?,?,?,?,?)', movie_id, label, embed_link, sort_order, quality_links);
+    const part = await db.get('INSERT INTO movie_parts (movie_id, label, embed_link, sort_order, quality_links) VALUES (?,?,?,?,?) RETURNING id', movie_id, label, embed_link, sort_order, quality_links);
+    res.json({ success: true, id: part.id });
   }
-  res.json({ success: true });
 });
 
 app.delete('/api/admin/parts/:id', requireAdmin, async (req, res) => {
   const movie_id = Number(req.query.movie_id || 0);
-  await db.run('DELETE FROM movie_parts WHERE id = ? AND movie_id = ?', Number(req.params.id), movie_id);
+  const id = Number(req.params.id) || 0;
+  const deleteVideos = await videosToDelete(movie_id, id);
+  await db.run('DELETE FROM movie_parts WHERE id = ? AND movie_id = ?', id, movie_id);
+  await deleteVideos();
   res.json({ success: true });
 });
+
+videoRoutes(app, requireAdmin);
 
 app.get('/api/admin/users', requireAdmin, async (_req, res) => {
   const users = await db.all(`
@@ -1077,6 +1092,10 @@ async function boot() {
       } catch (err) {
         console.warn('Auto-import from json failed:', err.message);
       }
+    } else if (!await getMeta('movies_loaded')) {
+      // A brand-new database starts with the movies that ship with the code. Only once, so movies deleted in Admin stay deleted.
+      await loadStaticMovies();
+      await setMeta('movies_loaded', '1');
     }
   }
   await setMeta('booted_at', new Date().toISOString());

@@ -4,6 +4,7 @@ import Player from '../components/Player.jsx';
 import AgeGate, { isAdult } from '../components/AgeGate.jsx';
 import { api } from '../api.js';
 import { savedQuality, saveQuality } from '../quality.js';
+import { lastPart } from '../watched.js';
 import { useAuth } from '../AuthContext.jsx';
 import { usePageTitle } from '../seo.js';
 
@@ -17,6 +18,8 @@ export default function Play() {
   const [data, setData] = useState(null);
   const [quality, setQuality] = useState(savedQuality);
   const shownMovie = useRef(null);
+  const [retry, setRetry] = useState(0); // goes up to fetch a fresh link for the same video
+  const loadedAt = useRef(0);
   const wantsHd = useRef(false); // chose HD before signing in
   usePageTitle(data?.movie ? `Watching ${data.movie.title}` : '');
 
@@ -32,18 +35,26 @@ export default function Play() {
     api(`/api/movies/${id}/play?${new URLSearchParams({ quality, ...(partId && { part_id: partId }) })}`)
       .then((res) => {
         if (!latest) return;
-        setData({ ...res, asked: quality });
+        // Opening a movie in parts goes back to the part that was left unfinished.
+        const left = partId ? '' : lastPart(id);
+        if (left && left !== String(res.partId) && res.parts.some((p) => String(p.id) === left)) {
+          navigate(`/movies/${id}/play?part_id=${left}`, { replace: true });
+          return;
+        }
+        loadedAt.current = Date.now();
+        setData({ ...res, asked: quality, retry });
         // Signing in turned out to be all that was missing: give them the HD they chose.
         if (wantsHd.current && res.subscribed) {
           wantsHd.current = false;
           if (res.qualities.includes('hd')) setQuality('hd');
         }
       })
-      .catch(() => {
-        if (latest) setData({ missing: true });
+      .catch((err) => {
+        // Offline while watching: the player says so and keeps its place. Only a removed movie is gone.
+        if (latest) setData((d) => (d && err.status !== 404 ? { ...d, asked: quality, retry } : { missing: true }));
       });
     return () => { latest = false; };
-  }, [id, partId, quality, user, loading, config.freeMode]);
+  }, [id, partId, quality, user, loading, config.freeMode, retry]);
 
   if (data?.missing) {
     return (
@@ -63,6 +74,13 @@ export default function Play() {
   const index = parts.findIndex((p) => String(p.id) === activePart);
   const switching = (partId && String(data.partId) !== activePart) || data.asked !== quality;
   const partUrl = (p) => `/movies/${movie.id}/play?part_id=${p.id}`;
+  // Links to uploaded videos expire, and a connection can drop. Ask for a new link, unless this one just arrived.
+  const renew = () => {
+    if (Date.now() - loadedAt.current < 30_000) return false;
+    loadedAt.current = Date.now();
+    setRetry((n) => n + 1);
+    return true;
+  };
   const next = index >= 0 ? parts[index + 1] : null;
 
   return (
@@ -75,6 +93,8 @@ export default function Play() {
         backTo={`/movies/${movie.id}`}
         video={data.video}
         embed={data.embed}
+        attempt={data.retry}
+        onBroken={renew}
         loading={switching}
         videoKey={`${movie.id}-${data.partId}`}
         vip={data.subscribed}
